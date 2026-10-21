@@ -1,23 +1,23 @@
-*focuswrite.txt*  iA Writer style focus mode for Neovim         *focuswrite*
+*zenwrite.txt*  iA Writer style focus mode for Neovim         *zenwrite*
 
 ==============================================================================
-CONTENTS                                                     *focuswrite-contents*
+CONTENTS                                                     *zenwrite-contents*
 
-  1. Introduction.......................... |focuswrite-introduction|
-  2. Requirements.......................... |focuswrite-requirements|
-  3. Setup................................. |focuswrite-setup|
-  4. Commands.............................. |focuswrite-commands|
-  5. Keymaps............................... |focuswrite-keymaps|
-  6. Lua API............................... |focuswrite-api|
-  7. Autocommands.......................... |focuswrite-autocmds|
-  8. Highlights............................ |focuswrite-highlights|
-  9. How it works.......................... |focuswrite-how|
- 10. Notes................................. |focuswrite-notes|
+  1. Introduction.......................... |zenwrite-introduction|
+  2. Requirements.......................... |zenwrite-requirements|
+  3. Setup................................. |zenwrite-setup|
+  4. Commands.............................. |zenwrite-commands|
+  5. Keymaps............................... |zenwrite-keymaps|
+  6. Lua API............................... |zenwrite-api|
+  7. Autocommands.......................... |zenwrite-autocmds|
+  8. Highlights............................ |zenwrite-highlights|
+  9. How it works.......................... |zenwrite-how|
+ 10. Notes................................. |zenwrite-notes|
 
 ==============================================================================
-1. INTRODUCTION                                         *focuswrite-introduction*
+1. INTRODUCTION                                         *zenwrite-introduction*
 
-focuswrite.nvim fades out everything except the sentence (or paragraph, or
+zenwrite.nvim fades out everything except the sentence (or paragraph, or
 line) you are currently editing, like iA Writer's focus mode. The focused text
 keeps its normal syntax highlighting; the rest of the document fades into the
 background while keeping bold/italic styling.
@@ -26,18 +26,18 @@ It can also keep the cursor line vertically centered while you type
 ("typewriter scrolling").
 
 ==============================================================================
-2. REQUIREMENTS                                         *focuswrite-requirements*
+2. REQUIREMENTS                                         *zenwrite-requirements*
 
   - Neovim 0.10 or newer (extmark ranges, `virt_lines`; tested on 0.12).
   - `termguicolors` for smooth fading (otherwise the terminal palette is used).
 
 ==============================================================================
-3. SETUP                                                       *focuswrite-setup*
+3. SETUP                                                       *zenwrite-setup*
 
 Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
 
 >lua
-    require("focuswrite").setup({
+    require("zenwrite").setup({
       mode = "sentence",          -- "sentence" | "paragraph" | "line"
       autostart = false,          -- true, or { "markdown", "text", ... }
       dim = {
@@ -73,16 +73,16 @@ Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
 All keys are optional.
 
 ==============================================================================
-4. COMMANDS                                                 *focuswrite-commands*
+4. COMMANDS                                                 *zenwrite-commands*
 
-                                                        *:FocusWrite*
-:FocusWrite             Toggle focus mode for the current buffer.
-:FocusWrite on          Enable focus mode.
-:FocusWrite off         Disable focus mode.
-:FocusWrite sentence    Enable/switch to sentence focus.
-:FocusWrite paragraph   Enable/switch to paragraph focus.
-:FocusWrite line        Enable/switch to line focus.
-:FocusWrite status      Print the current state.
+                                                        *:ZenWrite*
+:ZenWrite             Toggle focus mode for the current buffer.
+:ZenWrite on          Enable focus mode.
+:ZenWrite off         Disable focus mode.
+:ZenWrite sentence    Enable/switch to sentence focus.
+:ZenWrite paragraph   Enable/switch to paragraph focus.
+:ZenWrite line        Enable/switch to line focus.
+:ZenWrite status      Print the current state.
 
                                                         *:Typewriter*
 :Typewriter             Toggle typewriter scrolling.
@@ -90,9 +90,9 @@ All keys are optional.
 :Typewriter off         Disable typewriter scrolling.
 
 ==============================================================================
-5. KEYMAPS                                                   *focuswrite-keymaps*
+5. KEYMAPS                                                   *zenwrite-keymaps*
 
-The `keys` options from |focuswrite-setup| create these normal-mode mappings:
+The `keys` options from |zenwrite-setup| create these normal-mode mappings:
 
   <leader>wz   toggle focus mode
   <leader>wM   cycle sentence -> paragraph -> line
@@ -101,82 +101,82 @@ The `keys` options from |focuswrite-setup| create these normal-mode mappings:
 Set any of them to `false` to disable it.
 
 ==============================================================================
-6. LUA API                                                       *focuswrite-api*
+6. LUA API                                                       *zenwrite-api*
 
-                                                      *focuswrite.enable()*
-focuswrite.enable({mode})            Enable for the current buffer. {mode} is
+                                                      *zenwrite.enable()*
+zenwrite.enable({mode})            Enable for the current buffer. {mode} is
                                      optional ("sentence", "paragraph" or
                                      "line"). Returns boolean.
 
-                                                      *focuswrite.disable()*
-focuswrite.disable({buf})            Disable ({buf} defaults to the current
+                                                      *zenwrite.disable()*
+zenwrite.disable({buf})            Disable ({buf} defaults to the current
                                      buffer).
 
-                                                      *focuswrite.toggle()*
-focuswrite.toggle({mode})            Toggle focus mode; returns true when the
+                                                      *zenwrite.toggle()*
+zenwrite.toggle({mode})            Toggle focus mode; returns true when the
                                      result is "on".
 
-                                                      *focuswrite.set_mode()*
-focuswrite.set_mode({mode})          Switch mode, enabling focus mode if
+                                                      *zenwrite.set_mode()*
+zenwrite.set_mode({mode})          Switch mode, enabling focus mode if
                                      needed.
 
-                                                      *focuswrite.next_mode()*
-focuswrite.next_mode()               Cycle sentence -> paragraph -> line.
+                                                      *zenwrite.next_mode()*
+zenwrite.next_mode()               Cycle sentence -> paragraph -> line.
 
-                                                      *focuswrite.refresh()*
-focuswrite.refresh({buf})            Recompute and reapply the fade marks.
+                                                      *zenwrite.refresh()*
+zenwrite.refresh({buf})            Recompute and reapply the fade marks.
 
-                                                      *focuswrite.is_enabled()*
-focuswrite.is_enabled({buf})         Boolean.
+                                                      *zenwrite.is_enabled()*
+zenwrite.is_enabled({buf})         Boolean.
 
-                                                      *focuswrite.get_mode()*
-focuswrite.get_mode({buf})           Current mode or nil.
+                                                      *zenwrite.get_mode()*
+zenwrite.get_mode({buf})           Current mode or nil.
 
-                                                      *focuswrite.focus_range()*
-focuswrite.focus_range({buf})        { start_row, start_col, end_row, end_col }
+                                                      *zenwrite.focus_range()*
+zenwrite.focus_range({buf})        { start_row, start_col, end_row, end_col }
                                      (0-based, end exclusive).
 
-                                                      *focuswrite.status()*
-focuswrite.status()                  Statusline string; "" when disabled.
+                                                      *zenwrite.status()*
+zenwrite.status()                  Statusline string; "" when disabled.
                                      Suitable for lualine:
 >lua
     require("lualine").setup({
-      sections = { lualine_x = { require("focuswrite").status } },
+      sections = { lualine_x = { require("zenwrite").status } },
     })
 <
-The buffer variables `b:focuswrite_enabled` and `b:focuswrite_mode` are kept
+The buffer variables `b:zenwrite_enabled` and `b:zenwrite_mode` are kept
 up to date for plain 'statusline' expressions.
 
 The typewriter module mirrors the same API:
-`require("focuswrite.typewriter").{enable,disable,toggle,is_enabled,status}()`.
+`require("zenwrite.typewriter").{enable,disable,toggle,is_enabled,status}()`.
 
 ==============================================================================
-7. AUTOCOMMANDS                                             *focuswrite-autocmds*
+7. AUTOCOMMANDS                                             *zenwrite-autocmds*
 
-                                                       *FocusWriteChanged*
+                                                       *ZenWriteChanged*
 Fired after focus mode was enabled, disabled, or its mode changed.
 
 >lua
     vim.api.nvim_create_autocmd("User", {
-      pattern = "FocusWriteChanged",
+      pattern = "ZenWriteChanged",
       callback = function(ev)
         -- ev.data = { buf, action, enabled, mode }
       end,
     })
 <
 ==============================================================================
-8. HIGHLIGHTS                                             *focuswrite-highlights*
+8. HIGHLIGHTS                                             *zenwrite-highlights*
 
-FocusWriteDim   Foreground color used for unfocused text. Derived from
+ZenWriteDim   Foreground color used for unfocused text. Derived from
                 `Normal` (fg mixed towards bg by `dim.amount`), or from
                 `dim.fg`, and recomputed on `ColorScheme`.
 
 To customize without `dim.fg`, link or override the group:
 >lua
-    vim.api.nvim_set_hl(0, "FocusWriteDim", { fg = "#4a4a4a", italic = true })
+    vim.api.nvim_set_hl(0, "ZenWriteDim", { fg = "#4a4a4a", italic = true })
 <
 ==============================================================================
-9. HOW IT WORKS                                               *focuswrite-how*
+9. HOW IT WORKS                                               *zenwrite-how*
 
 Fading uses two buffer extmarks (one before the focus range, one after it)
 whose highlight group only sets a foreground color. Vim combines it with
@@ -217,9 +217,9 @@ The faded ranges also set `spell = false`, so spell squiggles only show up in
 the focused sentence while 'spell' stays enabled.
 
 ==============================================================================
-10. NOTES                                                     *focuswrite-notes*
+10. NOTES                                                     *zenwrite-notes*
 
-  - Focus state is per buffer (`b:focuswrite_enabled`). Opening another buffer
+  - Focus state is per buffer (`b:zenwrite_enabled`). Opening another buffer
     does not change it.
   - Focus mode only works in regular (`buftype` empty or `acwrite`) buffers;
     plugin buffers such as neo-tree, help, quickfix or terminals are refused.
@@ -234,9 +234,9 @@ the focused sentence while 'spell' stays enabled.
   - `ui.max_width` is implemented with blank padding splits; set it to 0 to
     disable the measure.
   - `ui.hide` saves and restores the window options it changes.
-  - Dim/typewriter marks live in the `focuswrite.dim` and
-    `focuswrite.typewriter` namespaces.
-  - Run `:checkhealth focuswrite` to inspect the resolved highlight color and
+  - Dim/typewriter marks live in the `zenwrite.dim` and
+    `zenwrite.typewriter` namespaces.
+  - Run `:checkhealth zenwrite` to inspect the resolved highlight color and
     options.
 
  vim:tw=78:ts=8:noet:ft=help:norl:

@@ -1,7 +1,7 @@
---- Configuration handling for focuswrite.nvim.
+--- Configuration handling for zenwrite.nvim.
 local M = {}
 
----@class FocusWriteConfig
+---@class ZenWriteConfig
 ---@field mode "sentence"|"paragraph"|"line"
 ---@field autostart boolean|string[]
 ---@field dim { amount?: number, fg?: string, italic?: boolean, flat?: boolean, priority?: integer }
@@ -11,7 +11,7 @@ local M = {}
 ---@field keys { toggle?: string|false, mode?: string|false, typewriter?: string|false }
 ---@field notify boolean
 
----@type FocusWriteConfig
+---@type ZenWriteConfig
 M.defaults = {
   -- Default focus granularity. One of "sentence", "paragraph" or "line".
   mode = "sentence",
@@ -99,12 +99,12 @@ M.defaults = {
   notify = false,
 }
 
----@type FocusWriteConfig
+---@type ZenWriteConfig
 M.options = vim.deepcopy(M.defaults)
 
 --- Merge user options into the defaults.
 ---@param opts table|nil
----@return FocusWriteConfig
+---@return ZenWriteConfig
 function M.setup(opts)
   M.options = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts or {})
   M._abbrev = nil
@@ -118,7 +118,7 @@ function M.abbreviations()
     return M._abbrev
   end
   local set = {}
-  for _, word in ipairs(require("focuswrite.segment").default_abbreviations) do
+  for _, word in ipairs(require("zenwrite.segment").default_abbreviations) do
     set[word] = true
   end
   for _, word in ipairs(M.options.sentence.abbreviations or {}) do

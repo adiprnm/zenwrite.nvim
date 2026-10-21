@@ -2,9 +2,9 @@
 local M = {}
 
 local api = vim.api
-local config = require("focuswrite.config")
+local config = require("zenwrite.config")
 
-local ns = api.nvim_create_namespace("focuswrite.typewriter")
+local ns = api.nvim_create_namespace("zenwrite.typewriter")
 
 ---@type boolean
 M.enabled = false
@@ -90,7 +90,7 @@ local function apply_win(win)
     return
   end
   -- Never touch zen's blank padding windows.
-  local ok, zen = pcall(require, "focuswrite.zen")
+  local ok, zen = pcall(require, "zenwrite.zen")
   if ok and type(zen) == "table" and type(zen.is_filler) == "function" and zen.is_filler(win) then
     return
   end

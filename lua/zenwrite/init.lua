@@ -1,16 +1,16 @@
---- focuswrite.nvim - iA Writer style focus mode for Neovim.
+--- zenwrite.nvim - iA Writer style focus mode for Neovim.
 ---
 --- Everything outside the current sentence/paragraph is faded out (the
 --- focused range keeps its normal syntax highlighting), and typewriter
 --- scrolling keeps the cursor line vertically centered while writing.
 local api = vim.api
 
-local config = require("focuswrite.config")
-local segment = require("focuswrite.segment")
-local highlight = require("focuswrite.highlight")
-local typewriter = require("focuswrite.typewriter")
-local zen = require("focuswrite.zen")
-local blame = require("focuswrite.blame")
+local config = require("zenwrite.config")
+local segment = require("zenwrite.segment")
+local highlight = require("zenwrite.highlight")
+local typewriter = require("zenwrite.typewriter")
+local zen = require("zenwrite.zen")
+local blame = require("zenwrite.blame")
 
 local M = {}
 
@@ -20,7 +20,7 @@ M.modes = { "sentence", "paragraph", "line" }
 ---@type table<integer, { enabled: boolean, mode: string, focus: integer[]|nil }>
 M.state = {}
 
-local ns = api.nvim_create_namespace("focuswrite.dim")
+local ns = api.nvim_create_namespace("zenwrite.dim")
 
 -- Internal handle, exposed for tests.
 M._ns = ns
@@ -63,7 +63,7 @@ local function editable_buf(buf)
 end
 
 local function notify(message, level)
-  vim.notify("focuswrite.nvim: " .. message, level or vim.log.levels.INFO)
+  vim.notify("zenwrite.nvim: " .. message, level or vim.log.levels.INFO)
 end
 
 M._notify = notify
@@ -109,7 +109,7 @@ end
 local function emit(buf, action)
   local st = M.state[buf]
   pcall(api.nvim_exec_autocmds, "User", {
-    pattern = "FocusWriteChanged",
+    pattern = "ZenWriteChanged",
     data = {
       buf = buf,
       action = action,
@@ -317,8 +317,8 @@ function M.enable(mode)
   M._sync_ui(buf)
   M.refresh(buf)
   typewriter.refresh()
-  vim.b[buf].focuswrite_enabled = true
-  vim.b[buf].focuswrite_mode = st.mode
+  vim.b[buf].zenwrite_enabled = true
+  vim.b[buf].zenwrite_mode = st.mode
 
   if config.options.notify then
     notify(("focus: %s"):format(st.mode))
@@ -345,8 +345,8 @@ function M.disable(buf)
   clear_marks(buf)
   zen.leave()
   if valid_buf(buf) then
-    vim.b[buf].focuswrite_enabled = false
-    vim.b[buf].focuswrite_mode = nil
+    vim.b[buf].zenwrite_enabled = false
+    vim.b[buf].zenwrite_mode = nil
   end
   M._sync_ui(buf)
   if config.options.notify then
@@ -382,7 +382,7 @@ function M.set_mode(mode)
     return M.enable(mode)
   end
   st.mode = valid_mode(mode)
-  vim.b[buf].focuswrite_mode = st.mode
+  vim.b[buf].zenwrite_mode = st.mode
   M.refresh(buf)
   if config.options.notify then
     notify(("focus: %s"):format(st.mode))
@@ -435,7 +435,7 @@ function M.focus_range(buf)
 end
 
 --- Statusline component, e.g. for lualine:
----   { require("focuswrite").status }
+---   { require("zenwrite").status }
 ---@return string
 function M.status()
   local st = M.state[api.nvim_get_current_buf()]
@@ -468,7 +468,7 @@ function M.setup(opts)
   config.setup(opts)
   highlight.setup(config.options)
 
-  local group = api.nvim_create_augroup("FocusWrite", { clear = true })
+  local group = api.nvim_create_augroup("ZenWrite", { clear = true })
 
   local function refresh_all()
     M.refresh()
@@ -575,7 +575,7 @@ function M.setup(opts)
   local keys = config.options.keys or {}
   local function map(lhs, fn, desc)
     if type(lhs) == "string" and lhs ~= "" then
-      vim.keymap.set("n", lhs, fn, { desc = "FocusWrite: " .. desc, silent = true })
+      vim.keymap.set("n", lhs, fn, { desc = "ZenWrite: " .. desc, silent = true })
     end
   end
 

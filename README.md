@@ -1,13 +1,15 @@
-# focuswrite.nvim
+# zenwrite.nvim
 
-iA Writer's **focus mode** and **typewriter scrolling** for Neovim — for people
-who write prose in Markdown (or LaTeX, Typst, org, plain text…).
+*Zen + write.* A distraction-free, iA Writer style writing environment for
+Neovim: **focus mode**, **typewriter scrolling**, a **centered measure** and a
+**full zen layout**, for people who write prose in Markdown (or LaTeX, Typst,
+org, plain text…).
 
 When focus mode is on, everything except the sentence (or paragraph, or line)
 you are editing fades into the background. The focused range keeps its normal
 syntax highlighting, so headings, emphasis and links still look like
-themselves. Dimmed text keeps its bold/italic styling but loses its color, the
-same way iA Writer grays out the rest of the document.
+themselves. Everything else becomes a flat, quiet gray — the same way iA Writer
+grays out the rest of the document.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -70,8 +72,8 @@ From a local checkout:
 
 ```lua
 {
-  "focuswrite.nvim",
-  dir = "~/Projects/focuswrite.nvim",
+  "zenwrite.nvim",
+  dir = "~/Projects/zenwrite.nvim",
   opts = {},
 }
 ```
@@ -80,7 +82,7 @@ Or from Git:
 
 ```lua
 {
-  "adiprnm/focuswrite.nvim",
+  "adiprnm/zenwrite.nvim",
   opts = {},
 }
 ```
@@ -89,12 +91,12 @@ With lazy loading:
 
 ```lua
 {
-  "adiprnm/focuswrite.nvim",
+  "adiprnm/zenwrite.nvim",
   event = "VeryLazy",
   keys = {
-    { "<leader>wz", function() require("focuswrite").toggle() end, desc = "Focus mode" },
-    { "<leader>wM", function() require("focuswrite").next_mode() end, desc = "Focus mode: next" },
-    { "<leader>wt", function() require("focuswrite.typewriter").toggle() end, desc = "Typewriter" },
+    { "<leader>wz", function() require("zenwrite").toggle() end, desc = "Focus mode" },
+    { "<leader>wM", function() require("zenwrite").next_mode() end, desc = "Focus mode: next" },
+    { "<leader>wt", function() require("zenwrite.typewriter").toggle() end, desc = "Typewriter" },
   },
   opts = {},
 }
@@ -103,24 +105,24 @@ With lazy loading:
 ### Manual
 
 ```sh
-git clone https://github.com/adiprnm/focuswrite.nvim \
-  ~/.local/share/nvim/site/pack/plugins/start/focuswrite.nvim
+git clone https://github.com/adiprnm/zenwrite.nvim \
+  ~/.local/share/nvim/site/pack/plugins/start/zenwrite.nvim
 ```
 
 Then in your `init.lua`:
 
 ```lua
-require("focuswrite").setup({})
+require("zenwrite").setup({})
 ```
 
-Default commands (`:FocusWrite`, `:Typewriter`) and keymaps are created for
+Default commands (`:ZenWrite`, `:Typewriter`) and keymaps are created for
 you. Keymaps are only created when the plugin is loaded, so with a lazy-loaded
 setup prefer defining the keys yourself (see above).
 
 ## Setup
 
 ```lua
-require("focuswrite").setup({
+require("zenwrite").setup({
   -- Default focus granularity: "sentence" | "paragraph" | "line".
   mode = "sentence",
 
@@ -201,16 +203,16 @@ require("focuswrite").setup({
 
 | Command                   | Description                                      |
 | ------------------------- | ------------------------------------------------ |
-| `:FocusWrite`             | Toggle focus mode                                |
-| `:FocusWrite on`          | Enable focus mode                                |
-| `:FocusWrite off`         | Disable focus mode                               |
-| `:FocusWrite sentence`    | Enable/switch to sentence focus                  |
-| `:FocusWrite paragraph`   | Enable/switch to paragraph focus                 |
-| `:FocusWrite line`        | Enable/switch to line focus                      |
-| `:FocusWrite status`      | Print the current state                          |
+| `:ZenWrite`             | Toggle focus mode                                |
+| `:ZenWrite on`          | Enable focus mode                                |
+| `:ZenWrite off`         | Disable focus mode                               |
+| `:ZenWrite sentence`    | Enable/switch to sentence focus                  |
+| `:ZenWrite paragraph`   | Enable/switch to paragraph focus                 |
+| `:ZenWrite line`        | Enable/switch to line focus                      |
+| `:ZenWrite status`      | Print the current state                          |
 | `:Typewriter`             | Toggle typewriter scrolling                      |
 | `:Typewriter on` / `off`  | Enable/disable typewriter scrolling              |
-| `:checkhealth focuswrite` | Show configuration and highlight information     |
+| `:checkhealth zenwrite` | Show configuration and highlight information     |
 
 ## Default keymaps
 
@@ -223,7 +225,7 @@ require("focuswrite").setup({
 ## Lua API
 
 ```lua
-local focus = require("focuswrite")
+local focus = require("zenwrite")
 
 focus.enable("sentence")   -- or "paragraph", "line"; also enables
 focus.disable()            -- for the current buffer
@@ -237,7 +239,7 @@ focus.get_mode(buf)        -- "sentence" | "paragraph" | "line" | nil
 focus.focus_range(buf)     -- { start_row, start_col, end_row, end_col }
 focus.status()             -- statusline string, "" when off
 
-local typewriter = require("focuswrite.typewriter")
+local typewriter = require("zenwrite.typewriter")
 typewriter.enable()
 typewriter.disable()
 typewriter.toggle()
@@ -250,7 +252,7 @@ typewriter.is_enabled()
 require("lualine").setup({
   sections = {
     lualine_x = {
-      require("focuswrite").status,
+      require("zenwrite").status,
       "encoding",
       "filetype",
     },
@@ -258,14 +260,14 @@ require("lualine").setup({
 })
 ```
 
-`vim.b.focuswrite_enabled` and `vim.b.focuswrite_mode` are also kept up to date
+`vim.b.zenwrite_enabled` and `vim.b.zenwrite_mode` are also kept up to date
 for plain `statusline`/`winbar` expressions.
 
 ### Autocommands
 
 ```lua
 vim.api.nvim_create_autocmd("User", {
-  pattern = "FocusWriteChanged",
+  pattern = "ZenWriteChanged",
   callback = function(ev)
     -- ev.data = { buf, action = "enable"|"disable"|"mode", enabled, mode }
   end,
@@ -332,7 +334,7 @@ below (or above) is focused.
 - Focus mode only works in regular (`buftype == ""` or `acwrite`) buffers;
   plugin-managed buffers such as neo-tree, explorers, help, quickfix or
   terminals are refused.
-- `vim.b.focuswrite_enabled` is per buffer: focus mode keeps working when you
+- `vim.b.zenwrite_enabled` is per buffer: focus mode keeps working when you
   switch buffers, and follows each buffer's own state.
 - With `ui.zen = true` the buffer lives in an extra tab page while focus mode
   is on. Closing that tab or switching to another tab ends the zen layout
@@ -360,6 +362,12 @@ make fmt    # stylua, if installed
 
 The test suite covers block detection, sentence splitting, dim extmark ranges,
 window option handling, autostart and typewriter state.
+
+## Inspiration
+
+The focus/typewriter concept and the writing feel come from
+[iA Writer](https://ia.net/writer). zenwrite.nvim is an independent,
+dependency-free implementation for Neovim.
 
 ## License
 

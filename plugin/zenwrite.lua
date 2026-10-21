@@ -1,8 +1,8 @@
 --- User commands. Loaded once at startup (or when the plugin is lazy-loaded).
-if vim.g.loaded_focuswrite then
+if vim.g.loaded_zenwrite then
   return
 end
-vim.g.loaded_focuswrite = true
+vim.g.loaded_zenwrite = true
 
 local modes = { "on", "off", "toggle", "sentence", "paragraph", "line", "status" }
 
@@ -14,8 +14,8 @@ local function complete_list(list)
   end
 end
 
-vim.api.nvim_create_user_command("FocusWrite", function(cmd)
-  local M = require("focuswrite")
+vim.api.nvim_create_user_command("ZenWrite", function(cmd)
+  local M = require("zenwrite")
   local arg = cmd.args:lower()
   if arg == "" or arg == "toggle" then
     M.toggle()
@@ -29,7 +29,7 @@ vim.api.nvim_create_user_command("FocusWrite", function(cmd)
     M.notify_status()
   else
     vim.notify(
-      ("focuswrite.nvim: unknown argument %q (expected on, off, toggle, sentence, paragraph, line, status)"):format(
+      ("zenwrite.nvim: unknown argument %q (expected on, off, toggle, sentence, paragraph, line, status)"):format(
         cmd.args
       ),
       vim.log.levels.ERROR
@@ -42,7 +42,7 @@ end, {
 })
 
 vim.api.nvim_create_user_command("Typewriter", function(cmd)
-  local typewriter = require("focuswrite.typewriter")
+  local typewriter = require("zenwrite.typewriter")
   local arg = cmd.args:lower()
   if arg == "" or arg == "toggle" then
     typewriter.toggle()
@@ -52,7 +52,7 @@ vim.api.nvim_create_user_command("Typewriter", function(cmd)
     typewriter.disable()
   else
     vim.notify(
-      ("focuswrite.nvim: unknown argument %q (expected on, off, toggle)"):format(cmd.args),
+      ("zenwrite.nvim: unknown argument %q (expected on, off, toggle)"):format(cmd.args),
       vim.log.levels.ERROR
     )
   end

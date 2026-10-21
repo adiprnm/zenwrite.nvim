@@ -13,7 +13,7 @@
 local M = {}
 
 local api = vim.api
-local config = require("focuswrite.config")
+local config = require("zenwrite.config")
 
 ---@type boolean
 M.active = false
@@ -453,7 +453,7 @@ function M.on_win_closed(win)
     vim.schedule(function()
       if buf then
         pcall(function()
-          require("focuswrite").disable(buf)
+          require("zenwrite").disable(buf)
         end)
       end
     end)

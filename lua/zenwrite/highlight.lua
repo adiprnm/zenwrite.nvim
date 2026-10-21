@@ -1,7 +1,7 @@
 --- Highlight group management (the color used for unfocused text).
 local M = {}
 
-M.group = "FocusWriteDim"
+M.group = "ZenWriteDim"
 
 local function as_number(color)
   if type(color) == "number" then
@@ -78,7 +78,7 @@ local function background_color()
   return vim.o.background == "light" and 0xffffff or 0x000000
 end
 
---- (Re)define the FocusWriteDim highlight group from the current options and
+--- (Re)define the ZenWriteDim highlight group from the current options and
 --- the active color scheme.
 ---@param cfg table
 function M.setup(cfg)

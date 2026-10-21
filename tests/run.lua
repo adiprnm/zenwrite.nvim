@@ -1,8 +1,8 @@
 -- Headless test suite. Run with: make test
-local focuswrite = require("focuswrite")
-local segment = require("focuswrite.segment")
-local config = require("focuswrite.config")
-local typewriter = require("focuswrite.typewriter")
+local zenwrite = require("zenwrite")
+local segment = require("zenwrite.segment")
+local config = require("zenwrite.config")
+local typewriter = require("zenwrite.typewriter")
 
 local pass, fail = 0, 0
 local failures = {}
@@ -136,7 +136,7 @@ end)
 
 io.write("\nintegration\n")
 
-focuswrite.setup({
+zenwrite.setup({
   keys = { toggle = false, mode = false, typewriter = false },
   notify = false,
 })
@@ -146,7 +146,7 @@ local function with_buffer(lines, cursor, fn)
   vim.api.nvim_win_set_buf(0, buf)
   vim.api.nvim_win_set_cursor(0, cursor)
   local ok, err = xpcall(fn, debug.traceback, buf)
-  focuswrite.disable(buf)
+  zenwrite.disable(buf)
   typewriter.disable()
   vim.api.nvim_buf_delete(buf, { force = true })
   if not ok then
@@ -154,13 +154,13 @@ local function with_buffer(lines, cursor, fn)
   end
 end
 
-local ns = focuswrite._ns
+local ns = zenwrite._ns
 
 local function marks(buf)
   local out = {}
   for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
     local d = mark[4]
-    if d.hl_group == "FocusWriteDim" then
+    if d.hl_group == "ZenWriteDim" then
       out[#out + 1] = { mark[2], mark[3], d.end_row, d.end_col, d.hl_group }
     end
   end
@@ -187,139 +187,139 @@ local lines = {
 
 test("sentence mode fades everything outside the sentence", function()
   with_buffer(lines, { 3, 3 }, function(buf)
-    assert(focuswrite.enable("sentence"))
-    local focus = focuswrite.focus_range(buf)
+    assert(zenwrite.enable("sentence"))
+    local focus = zenwrite.focus_range(buf)
     eq(focus, { 2, 0, 2, 16 }, "focus range")
     local m = marks(buf)
     eq(#m, 2, "number of dim marks")
-    eq(m[1], { 0, 0, 2, 0, "FocusWriteDim" }, "leading mark")
-    eq(m[2], { 2, 16, 4, #lines[5], "FocusWriteDim" }, "trailing mark (end_col resolved to line length)")
+    eq(m[1], { 0, 0, 2, 0, "ZenWriteDim" }, "leading mark")
+    eq(m[2], { 2, 16, 4, #lines[5], "ZenWriteDim" }, "trailing mark (end_col resolved to line length)")
     eq(spell_marks(buf), { { 2, 0, 2, 16 } }, "spell checking limited to the focus")
     for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
-      if mark[4].hl_group == "FocusWriteDim" then
+      if mark[4].hl_group == "ZenWriteDim" then
         eq(mark[4].spell, false, "spell checking disabled on faded ranges")
       end
     end
-    eq(vim.b[buf].focuswrite_enabled, true)
-    eq(vim.b[buf].focuswrite_mode, "sentence")
+    eq(vim.b[buf].zenwrite_enabled, true)
+    eq(vim.b[buf].zenwrite_mode, "sentence")
   end)
 end)
 
 test("moving the cursor moves the focus", function()
   with_buffer(lines, { 3, 3 }, function(buf)
-    focuswrite.enable("sentence")
+    zenwrite.enable("sentence")
     vim.api.nvim_win_set_cursor(0, { 3, 20 })
-    focuswrite.refresh(buf)
-    eq(focuswrite.focus_range(buf), { 2, 17, 2, #lines[3] })
+    zenwrite.refresh(buf)
+    eq(zenwrite.focus_range(buf), { 2, 17, 2, #lines[3] })
   end)
 end)
 
 test("paragraph mode focuses the whole block", function()
   with_buffer(lines, { 3, 3 }, function(buf)
-    focuswrite.enable("paragraph")
-    eq(focuswrite.focus_range(buf), { 2, 0, 2, #lines[3] })
+    zenwrite.enable("paragraph")
+    eq(zenwrite.focus_range(buf), { 2, 0, 2, #lines[3] })
   end)
 end)
 
 test("line mode focuses the current line", function()
   with_buffer(lines, { 5, 2 }, function(buf)
-    focuswrite.enable("line")
-    eq(focuswrite.focus_range(buf), { 4, 0, 4, #lines[5] })
+    zenwrite.enable("line")
+    eq(zenwrite.focus_range(buf), { 4, 0, 4, #lines[5] })
   end)
 end)
 
 test("disabling clears all dim marks", function()
   with_buffer(lines, { 3, 3 }, function(buf)
-    focuswrite.enable("sentence")
+    zenwrite.enable("sentence")
     eq(#marks(buf), 2)
-    focuswrite.disable(buf)
+    zenwrite.disable(buf)
     eq(#marks(buf), 0)
-    eq(vim.b[buf].focuswrite_enabled, false)
-    eq(focuswrite.is_enabled(buf), false)
+    eq(vim.b[buf].zenwrite_enabled, false)
+    eq(zenwrite.is_enabled(buf), false)
   end)
 end)
 
 test("no leading mark at the start of the buffer", function()
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
-    focuswrite.enable("sentence")
+    zenwrite.enable("sentence")
     local m = marks(buf)
     eq(#m, 1, "only the trailing region is faded")
-    eq(m[1], { 0, 5, 0, #"Satu. Dua.", "FocusWriteDim" })
+    eq(m[1], { 0, 5, 0, #"Satu. Dua.", "ZenWriteDim" })
   end)
 end)
 
 test("no trailing mark at the end of the buffer", function()
   with_buffer({ "Satu. Dua." }, { 1, 10 }, function(buf)
-    focuswrite.enable("sentence")
+    zenwrite.enable("sentence")
     local m = marks(buf)
     eq(#m, 1, "only the leading region is faded")
-    eq(m[1], { 0, 0, 0, 6, "FocusWriteDim" })
+    eq(m[1], { 0, 0, 0, 6, "ZenWriteDim" })
   end)
 end)
 
 test("focus range never points outside the buffer", function()
   with_buffer({ "", "Teks." }, { 1, 0 }, function(buf)
-    focuswrite.enable("sentence")
-    local f = focuswrite.focus_range(buf)
+    zenwrite.enable("sentence")
+    local f = zenwrite.focus_range(buf)
     assert(f[1] >= 0 and f[3] <= vim.api.nvim_buf_line_count(buf) - 1, vim.inspect(f))
   end)
 end)
 
 test("status and mode cycling", function()
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(_)
-    eq(focuswrite.status(), "")
-    focuswrite.enable("sentence")
-    eq(focuswrite.status(), "✍ » sentence")
-    focuswrite.next_mode()
-    eq(focuswrite.get_mode(), "paragraph")
-    focuswrite.next_mode()
-    eq(focuswrite.get_mode(), "line")
-    focuswrite.next_mode()
-    eq(focuswrite.get_mode(), "sentence")
+    eq(zenwrite.status(), "")
+    zenwrite.enable("sentence")
+    eq(zenwrite.status(), "✍ » sentence")
+    zenwrite.next_mode()
+    eq(zenwrite.get_mode(), "paragraph")
+    zenwrite.next_mode()
+    eq(zenwrite.get_mode(), "line")
+    zenwrite.next_mode()
+    eq(zenwrite.get_mode(), "sentence")
   end)
 end)
 
 io.write("\noptions\n")
 
 test("ui.hide hides window decorations while active", function()
-  focuswrite.setup({
+  zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
     ui = { hide = true },
   })
   local number, signcolumn = vim.wo.number, vim.wo.signcolumn
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
-    focuswrite.enable()
+    zenwrite.enable()
     eq(vim.wo.number, false, "number hidden")
     eq(vim.wo.relativenumber, false, "relativenumber hidden")
     eq(vim.wo.signcolumn, "no", "signcolumn hidden")
-    focuswrite.disable(buf)
+    zenwrite.disable(buf)
     eq(vim.wo.number, number, "number restored")
     eq(vim.wo.signcolumn, signcolumn, "signcolumn restored")
   end)
-  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("autostart by filetype", function()
-  focuswrite.setup({
-    autostart = { "focuswrite_test" },
+  zenwrite.setup({
+    autostart = { "zenwrite_test" },
     keys = { toggle = false, mode = false, typewriter = false },
   })
   local buf = new_buf({ "Satu. Dua." })
   vim.api.nvim_win_set_buf(0, buf)
-  vim.bo[buf].filetype = "focuswrite_test"
-  vim.api.nvim_exec_autocmds("FileType", { pattern = "focuswrite_test" })
-  eq(focuswrite.is_enabled(buf), true, "enabled for matching filetype")
+  vim.bo[buf].filetype = "zenwrite_test"
+  vim.api.nvim_exec_autocmds("FileType", { pattern = "zenwrite_test" })
+  eq(zenwrite.is_enabled(buf), true, "enabled for matching filetype")
 
   local other = new_buf({ "Satu. Dua." })
   vim.api.nvim_win_set_buf(0, other)
-  vim.bo[other].filetype = "focuswrite_other"
-  vim.api.nvim_exec_autocmds("FileType", { pattern = "focuswrite_other" })
-  eq(focuswrite.is_enabled(other), false, "not enabled for other filetypes")
+  vim.bo[other].filetype = "zenwrite_other"
+  vim.api.nvim_exec_autocmds("FileType", { pattern = "zenwrite_other" })
+  eq(zenwrite.is_enabled(other), false, "not enabled for other filetypes")
 
-  focuswrite.disable(buf)
+  zenwrite.disable(buf)
   vim.api.nvim_buf_delete(buf, { force = true })
   vim.api.nvim_buf_delete(other, { force = true })
-  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("sidebar and scratch buffers are refused", function()
@@ -327,9 +327,9 @@ test("sidebar and scratch buffers are refused", function()
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "sidebar" })
   vim.bo[buf].buftype = "nofile" -- like neo-tree / explorers
   vim.api.nvim_win_set_buf(0, buf)
-  local ok = focuswrite.enable()
-  local enabled = focuswrite.is_enabled(buf)
-  focuswrite.disable(buf)
+  local ok = zenwrite.enable()
+  local enabled = zenwrite.is_enabled(buf)
+  zenwrite.disable(buf)
   vim.api.nvim_buf_delete(buf, { force = true })
   eq(ok, false, "nofile buffers are refused")
   eq(enabled, false)
@@ -339,8 +339,8 @@ test("buffer types that cannot be focused", function()
   local buf = new_buf({ "Satu. Dua." })
   vim.api.nvim_win_set_buf(0, buf)
   vim.bo[buf].buftype = "prompt"
-  eq(focuswrite.enable(), false, "prompt buffers are refused")
-  eq(focuswrite.is_enabled(buf), false)
+  eq(zenwrite.enable(), false, "prompt buffers are refused")
+  eq(zenwrite.is_enabled(buf), false)
   vim.api.nvim_buf_delete(buf, { force = true })
 end)
 
@@ -351,7 +351,7 @@ test("zen moves the buffer into a single-window tab", function()
   local tabs = vim.fn.tabpagenr("$")
   local laststatus, showtabline, ruler = vim.o.laststatus, vim.o.showtabline, vim.o.ruler
 
-  focuswrite.enable("sentence")
+  zenwrite.enable("sentence")
   eq(vim.fn.tabpagenr("$"), tabs + 1, "a dedicated tab page is created")
   eq(#vim.api.nvim_tabpage_list_wins(0), 1, "the focused tab has a single window")
   eq(vim.o.laststatus, 0, "statusline hidden")
@@ -359,7 +359,7 @@ test("zen moves the buffer into a single-window tab", function()
   eq(vim.o.ruler, false, "ruler hidden")
   eq(vim.wo.winbar, "", "winbar hidden")
 
-  focuswrite.disable(buf)
+  zenwrite.disable(buf)
   eq(vim.fn.tabpagenr("$"), tabs, "the dedicated tab page is closed again")
   eq(#vim.api.nvim_tabpage_list_wins(0), 2, "the original split layout is back")
   eq(vim.o.laststatus, laststatus, "statusline restored")
@@ -373,16 +373,16 @@ end)
 test("zen does not add a tab for a single-window layout", function()
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
     local tabs = vim.fn.tabpagenr("$")
-    focuswrite.enable()
+    zenwrite.enable()
     eq(vim.fn.tabpagenr("$"), tabs, "no extra tab")
     eq(vim.o.laststatus, 0, "statusline still hidden")
-    focuswrite.disable(buf)
+    zenwrite.disable(buf)
     eq(vim.fn.tabpagenr("$"), tabs, "still no extra tab")
   end)
 end)
 
 test("zen can be disabled", function()
-  focuswrite.setup({
+  zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
     ui = { zen = false },
   })
@@ -390,24 +390,24 @@ test("zen can be disabled", function()
   vim.api.nvim_win_set_buf(0, buf)
   vim.cmd("split")
   local tabs = vim.fn.tabpagenr("$")
-  focuswrite.enable()
+  zenwrite.enable()
   eq(vim.fn.tabpagenr("$"), tabs, "layout is left alone")
   eq(vim.o.laststatus, 2, "statusline untouched")
-  focuswrite.disable(buf)
+  zenwrite.disable(buf)
   vim.cmd("only")
   vim.api.nvim_buf_delete(buf, { force = true })
-  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("zen keeps the text at max_width", function()
-  focuswrite.setup({
+  zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
     ui = { max_width = 60 },
   })
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
-    local zen = require("focuswrite.zen")
+    local zen = require("zenwrite.zen")
     local columns = vim.o.columns
-    focuswrite.enable()
+    zenwrite.enable()
     local editor = vim.api.nvim_get_current_win()
     eq(vim.api.nvim_win_get_width(editor), math.min(60, columns), "editor width")
     local pads = {}
@@ -421,23 +421,23 @@ test("zen keeps the text at max_width", function()
       assert(pads[1] >= 2 and pads[2] >= 2, "padding should be symmetric")
       eq(pads[1] + pads[2] + 60 + 2, columns, "widths fill the screen")
     end
-    focuswrite.disable(buf)
+    zenwrite.disable(buf)
     eq(#vim.api.nvim_tabpage_list_wins(0), 1, "padding windows removed")
   end)
-  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("max_width = 0 disables the measure", function()
-  focuswrite.setup({
+  zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
     ui = { max_width = 0 },
   })
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
-    focuswrite.enable()
+    zenwrite.enable()
     eq(#vim.api.nvim_tabpage_list_wins(0), 1, "no padding windows")
-    focuswrite.disable(buf)
+    zenwrite.disable(buf)
   end)
-  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("blame annotations are hidden and restored", function()
@@ -453,9 +453,9 @@ test("blame annotations are hidden and restored", function()
     vim.g.blamer_enabled = 1
   end, {})
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
-    focuswrite.enable()
+    zenwrite.enable()
     eq(calls.hide, true, "blame hidden on enable")
-    focuswrite.disable(buf)
+    zenwrite.disable(buf)
     eq(calls.show, true, "blame restored on disable")
   end)
   pcall(vim.api.nvim_del_user_command, "BlamerHide")
@@ -479,7 +479,7 @@ test("gitsigns current_line_blame is hidden and restored", function()
   package.loaded["gitsigns.config"] = { config = cfg }
   package.loaded["gitsigns.current_line_blame"] = { refresh = function() end }
 
-  local blame = require("focuswrite.blame")
+  local blame = require("zenwrite.blame")
   blame.acquire()
   eq(cfg.current_line_blame, false, "blame disabled")
   blame.release()
@@ -491,7 +491,7 @@ test("gitsigns current_line_blame is hidden and restored", function()
 end)
 
 test("dim is flat (nocombine) by default", function()
-  local hl = vim.api.nvim_get_hl(0, { name = "FocusWriteDim", link = false })
+  local hl = vim.api.nvim_get_hl(0, { name = "ZenWriteDim", link = false })
   eq(hl.nocombine, true, "nocombine set")
 end)
 
@@ -502,7 +502,7 @@ test("typewriter sets scrolloff and padding", function()
     local before = vim.wo.scrolloff
     typewriter.enable()
     assert(vim.wo.scrolloff > before, "scrolloff should grow")
-    local tw_ns = vim.api.nvim_get_namespaces()["focuswrite.typewriter"]
+    local tw_ns = vim.api.nvim_get_namespaces()["zenwrite.typewriter"]
     local pad = vim.api.nvim_buf_get_extmarks(buf, tw_ns, 0, -1, { details = true })
     eq(#pad, 1, "bottom padding")
     typewriter.disable()
@@ -512,12 +512,12 @@ test("typewriter sets scrolloff and padding", function()
 end)
 
 test("dim highlight has a foreground color", function()
-  local hl = vim.api.nvim_get_hl(0, { name = "FocusWriteDim", link = false })
-  assert(hl and hl.fg, "FocusWriteDim should define a foreground")
+  local hl = vim.api.nvim_get_hl(0, { name = "ZenWriteDim", link = false })
+  assert(hl and hl.fg, "ZenWriteDim should define a foreground")
 end)
 
 test("blend() interpolates between colors", function()
-  local highlight = require("focuswrite.highlight")
+  local highlight = require("zenwrite.highlight")
   eq(highlight.blend(0x000000, 0xffffff, 0), 0x000000)
   eq(highlight.blend(0x000000, 0xffffff, 1), 0xffffff)
   eq(highlight.blend(0x000000, 0xff0000, 0.5), 0x800000)

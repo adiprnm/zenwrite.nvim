@@ -1,11 +1,11 @@
 local M = {}
 
 function M.check()
-  local config = require("focuswrite.config")
-  local highlight = require("focuswrite.highlight")
-  local typewriter = require("focuswrite.typewriter")
+  local config = require("zenwrite.config")
+  local highlight = require("zenwrite.highlight")
+  local typewriter = require("zenwrite.typewriter")
 
-  vim.health.start("focuswrite.nvim")
+  vim.health.start("zenwrite.nvim")
 
   local version = vim.version()
   vim.health.info(("Neovim: %d.%d.%d"):format(version.major, version.minor, version.patch))

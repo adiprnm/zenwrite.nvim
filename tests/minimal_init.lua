@@ -2,4 +2,4 @@
 vim.opt.runtimepath:prepend(vim.fn.getcwd())
 vim.opt.termguicolors = true
 vim.opt.swapfile = false
-vim.cmd("runtime plugin/focuswrite.lua")
+vim.cmd("runtime plugin/zenwrite.lua")
