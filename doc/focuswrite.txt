@@ -41,9 +41,10 @@ Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
       mode = "sentence",          -- "sentence" | "paragraph" | "line"
       autostart = false,          -- true, or { "markdown", "text", ... }
       dim = {
-        amount = 0.62,            -- 0..1, how far unfocused text fades
+        amount = 0.85,            -- 0..1, how far unfocused text fades
         fg = nil,                 -- "#rrggbb" or a highlight group to link to
         italic = false,           -- also italicise unfocused text
+        flat = true,              -- drop bold/italic from unfocused text
         priority = 101,           -- extmark priority (treesitter uses 100)
       },
       typewriter = {
@@ -52,7 +53,8 @@ Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
         padding = true,           -- padding below the buffer, for EOF centering
       },
       ui = {
-        hide = false,             -- hide number/signcolumn/cursorline, ...
+        hide = true,              -- hide number/signcolumn/cursorline, ...
+        zen = true,               -- hide other windows, statusline, tabline, ...
       },
       sentence = {
         abbreviations = {},       -- extra abbreviations, e.g. { "dll", "yth" }
@@ -193,11 +195,29 @@ line can be centered as well. Neovim cannot scroll above the first buffer line,
 so the top of the file is anchored to the top of the window; centering starts
 half a screen into the document.
 
+When the tab page contains more than one window, zen mode moves the buffer into
+a fresh tab page with a single window (`:tab split`) and hides the statusline,
+tabline, ruler and winbar. The original tab page - sidebars and all - is left
+untouched and restored when focus mode ends, with cursor and view carried over.
+
+The faded ranges also set `spell = false`, so spell squiggles only show up in
+the focused sentence while 'spell' stays enabled.
+
 ==============================================================================
 10. NOTES                                                     *focuswrite-notes*
 
   - Focus state is per buffer (`b:focuswrite_enabled`). Opening another buffer
     does not change it.
+  - Focus mode only works in regular (`buftype` empty or `acwrite`) buffers;
+    plugin buffers such as neo-tree, help, quickfix or terminals are refused.
+  - With `ui.zen` enabled the buffer lives in an extra tab page while focus
+    mode is on. Closing that tab or switching tabs ends the zen layout; focus
+    mode itself remains on until it is toggled off.
+  - New windows opened while zen mode is active (for example a sidebar) are
+    shown in the focus tab. Close them or leave focus mode to get the previous
+    layout back.
+  - Floating windows (completion docs, hover, notifications) are not closed by
+    zen mode.
   - `ui.hide` saves and restores the window options it changes.
   - Dim/typewriter marks live in the `focuswrite.dim` and
     `focuswrite.typewriter` namespaces.

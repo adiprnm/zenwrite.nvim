@@ -28,7 +28,8 @@ local function eq(actual, expected, what)
 end
 
 local function new_buf(lines)
-  local buf = vim.api.nvim_create_buf(false, true)
+  -- A regular (non-scratch) buffer: buftype is "", like a file being edited.
+  local buf = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   return buf
 end
@@ -159,7 +160,19 @@ local function marks(buf)
   local out = {}
   for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
     local d = mark[4]
-    out[#out + 1] = { mark[2], mark[3], d.end_row, d.end_col, d.hl_group }
+    if d.hl_group == "FocusWriteDim" then
+      out[#out + 1] = { mark[2], mark[3], d.end_row, d.end_col, d.hl_group }
+    end
+  end
+  return out
+end
+
+local function spell_marks(buf)
+  local out = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+    if mark[4].spell then
+      out[#out + 1] = { mark[2], mark[3], mark[4].end_row, mark[4].end_col }
+    end
   end
   return out
 end
@@ -181,6 +194,12 @@ test("sentence mode fades everything outside the sentence", function()
     eq(#m, 2, "number of dim marks")
     eq(m[1], { 0, 0, 2, 0, "FocusWriteDim" }, "leading mark")
     eq(m[2], { 2, 16, 4, #lines[5], "FocusWriteDim" }, "trailing mark (end_col resolved to line length)")
+    eq(spell_marks(buf), { { 2, 0, 2, 16 } }, "spell checking limited to the focus")
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+      if mark[4].hl_group == "FocusWriteDim" then
+        eq(mark[4].spell, false, "spell checking disabled on faded ranges")
+      end
+    end
     eq(vim.b[buf].focuswrite_enabled, true)
     eq(vim.b[buf].focuswrite_mode, "sentence")
   end)
@@ -303,6 +322,19 @@ test("autostart by filetype", function()
   focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
+test("sidebar and scratch buffers are refused", function()
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "sidebar" })
+  vim.bo[buf].buftype = "nofile" -- like neo-tree / explorers
+  vim.api.nvim_win_set_buf(0, buf)
+  local ok = focuswrite.enable()
+  local enabled = focuswrite.is_enabled(buf)
+  focuswrite.disable(buf)
+  vim.api.nvim_buf_delete(buf, { force = true })
+  eq(ok, false, "nofile buffers are refused")
+  eq(enabled, false)
+end)
+
 test("buffer types that cannot be focused", function()
   local buf = new_buf({ "Satu. Dua." })
   vim.api.nvim_win_set_buf(0, buf)
@@ -310,6 +342,66 @@ test("buffer types that cannot be focused", function()
   eq(focuswrite.enable(), false, "prompt buffers are refused")
   eq(focuswrite.is_enabled(buf), false)
   vim.api.nvim_buf_delete(buf, { force = true })
+end)
+
+test("zen moves the buffer into a single-window tab", function()
+  local buf = new_buf({ "Satu. Dua." })
+  vim.api.nvim_win_set_buf(0, buf)
+  vim.cmd("split")
+  local tabs = vim.fn.tabpagenr("$")
+  local laststatus, showtabline, ruler = vim.o.laststatus, vim.o.showtabline, vim.o.ruler
+
+  focuswrite.enable("sentence")
+  eq(vim.fn.tabpagenr("$"), tabs + 1, "a dedicated tab page is created")
+  eq(#vim.api.nvim_tabpage_list_wins(0), 1, "the focused tab has a single window")
+  eq(vim.o.laststatus, 0, "statusline hidden")
+  eq(vim.o.showtabline, 0, "tabline hidden")
+  eq(vim.o.ruler, false, "ruler hidden")
+  eq(vim.wo.winbar, "", "winbar hidden")
+
+  focuswrite.disable(buf)
+  eq(vim.fn.tabpagenr("$"), tabs, "the dedicated tab page is closed again")
+  eq(#vim.api.nvim_tabpage_list_wins(0), 2, "the original split layout is back")
+  eq(vim.o.laststatus, laststatus, "statusline restored")
+  eq(vim.o.showtabline, showtabline, "tabline restored")
+  eq(vim.o.ruler, ruler, "ruler restored")
+
+  vim.cmd("only")
+  vim.api.nvim_buf_delete(buf, { force = true })
+end)
+
+test("zen does not add a tab for a single-window layout", function()
+  with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
+    local tabs = vim.fn.tabpagenr("$")
+    focuswrite.enable()
+    eq(vim.fn.tabpagenr("$"), tabs, "no extra tab")
+    eq(vim.o.laststatus, 0, "statusline still hidden")
+    focuswrite.disable(buf)
+    eq(vim.fn.tabpagenr("$"), tabs, "still no extra tab")
+  end)
+end)
+
+test("zen can be disabled", function()
+  focuswrite.setup({
+    keys = { toggle = false, mode = false, typewriter = false },
+    ui = { zen = false },
+  })
+  local buf = new_buf({ "Satu. Dua." })
+  vim.api.nvim_win_set_buf(0, buf)
+  vim.cmd("split")
+  local tabs = vim.fn.tabpagenr("$")
+  focuswrite.enable()
+  eq(vim.fn.tabpagenr("$"), tabs, "layout is left alone")
+  eq(vim.o.laststatus, 2, "statusline untouched")
+  focuswrite.disable(buf)
+  vim.cmd("only")
+  vim.api.nvim_buf_delete(buf, { force = true })
+  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+end)
+
+test("dim is flat (nocombine) by default", function()
+  local hl = vim.api.nvim_get_hl(0, { name = "FocusWriteDim", link = false })
+  eq(hl.nocombine, true, "nocombine set")
 end)
 
 io.write("\ntypewriter\n")

@@ -9,6 +9,7 @@ local config = require("focuswrite.config")
 local segment = require("focuswrite.segment")
 local highlight = require("focuswrite.highlight")
 local typewriter = require("focuswrite.typewriter")
+local zen = require("focuswrite.zen")
 
 local M = {}
 
@@ -32,6 +33,7 @@ local UI_OPTS = {
   foldcolumn = "0",
   cursorline = false,
   colorcolumn = "",
+  statuscolumn = "",
   list = false,
 }
 
@@ -49,12 +51,14 @@ local function resolve_buf(buf)
   return buf
 end
 
--- Buffers where writing does not make sense. Scratch ("nofile") buffers are allowed.
-local NON_EDITABLE = { terminal = true, prompt = true, quickfix = true, help = true }
+--- Buffers where writing makes sense. Sidebars and other plugin-managed
+--- buffers (neo-tree, explorers, help, quickfix, terminals, …) all use a
+--- non-empty 'buftype', so they are refused.
 ---@param buf integer
 ---@return boolean
 local function editable_buf(buf)
-  return not NON_EDITABLE[vim.bo[buf].buftype]
+  local buftype = vim.bo[buf].buftype
+  return buftype == "" or buftype == "acwrite"
 end
 
 local function notify(message, level)
@@ -177,6 +181,7 @@ local function apply_marks(buf, focus)
       end_col = start_col,
       hl_group = group,
       priority = priority,
+      spell = false,
       strict = false,
     })
   end
@@ -189,7 +194,18 @@ local function apply_marks(buf, focus)
       end_col = -1, -- end of line
       hl_group = group,
       priority = priority,
+      spell = false,
       strict = false,
+    })
+  end
+
+  -- Keep spelling enabled in the focused range only: the faded ranges above
+  -- set `spell = false`, so squiggles do not pull the eye back.
+  if end_row > start_row or end_col > start_col then
+    api.nvim_buf_set_extmark(buf, ns, start_row, start_col, {
+      end_row = end_row,
+      end_col = end_col,
+      spell = true,
     })
   end
 end
@@ -288,10 +304,14 @@ function M.enable(mode)
   st.mode = valid_mode(mode) or st.mode or valid_mode(config.options.mode) or "sentence"
   st.enabled = true
 
+  -- Hide the rest of the layout (sidebars, statusline, tabline, …) first: this
+  -- may move the buffer to a dedicated tab page.
+  zen.enter(buf)
+  M._sync_ui(buf)
   M.refresh(buf)
+  typewriter.refresh()
   vim.b[buf].focuswrite_enabled = true
   vim.b[buf].focuswrite_mode = st.mode
-  M._sync_ui(buf)
 
   if config.options.notify then
     notify(("focus: %s"):format(st.mode))
@@ -312,6 +332,7 @@ function M.disable(buf)
     st.focus = nil
   end
   clear_marks(buf)
+  zen.leave()
   if valid_buf(buf) then
     vim.b[buf].focuswrite_enabled = false
     vim.b[buf].focuswrite_mode = nil
@@ -493,6 +514,15 @@ function M.setup(opts)
     end,
   })
 
+  api.nvim_create_autocmd("TabClosed", {
+    group = group,
+    callback = function()
+      vim.schedule(function()
+        zen.on_tab_closed()
+      end)
+    end,
+  })
+
   local function maybe_autostart(target)
     local autostart = config.options.autostart
     if not autostart then
@@ -551,5 +581,6 @@ function M.setup(opts)
 end
 
 M.typewriter = typewriter
+M.zen = zen
 
 return M

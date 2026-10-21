@@ -4,9 +4,9 @@ local M = {}
 ---@class FocusWriteConfig
 ---@field mode "sentence"|"paragraph"|"line"
 ---@field autostart boolean|string[]
----@field dim { amount?: number, fg?: string, italic?: boolean, priority?: integer }
+---@field dim { amount?: number, fg?: string, italic?: boolean, flat?: boolean, priority?: integer }
 ---@field typewriter { enabled?: boolean, offset?: number, padding?: boolean }
----@field ui { hide?: boolean }
+---@field ui { hide?: boolean, zen?: boolean }
 ---@field sentence { abbreviations?: string[], require_capital?: boolean }
 ---@field keys { toggle?: string|false, mode?: string|false, typewriter?: string|false }
 ---@field notify boolean
@@ -23,7 +23,7 @@ M.defaults = {
   dim = {
     -- How much the unfocused text fades into the background (0..1).
     -- 0 keeps the original color, 1 makes it identical to the background.
-    amount = 0.62,
+    amount = 0.85,
 
     -- Use a fixed color instead of blending Normal's foreground into its
     -- background. Accepts "#rrggbb" or a highlight group name to link to
@@ -32,6 +32,10 @@ M.defaults = {
 
     -- Render unfocused text in italics as well.
     italic = false,
+
+    -- Drop syntax attributes (bold/italic/underline) from unfocused text so
+    -- it becomes a flat, quiet gray instead of still drawing attention.
+    flat = true,
 
     -- Extmark priority. Needs to be above treesitter's default (100) so the
     -- faded foreground wins over syntax colors while bold/italic stay intact.
@@ -54,7 +58,12 @@ M.defaults = {
 
   ui = {
     -- Hide line numbers, sign column, cursorline etc. while focus mode is on.
-    hide = false,
+    hide = true,
+
+    -- Zen mode: hide every other window (neo-tree, explorers, quickfix, …),
+    -- the statusline, tabline and winbar. The buffer is temporarily moved to
+    -- its own tab page, so the previous layout comes back when focus ends.
+    zen = true,
   },
 
   sentence = {

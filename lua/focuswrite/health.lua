@@ -21,12 +21,20 @@ function M.check()
   vim.health.info(("autostart: %s"):format(tostring(opts.autostart)))
   vim.health.info(("dim amount: %s"):format(tostring(opts.dim.amount)))
   vim.health.info(("typewriter: %s (offset %s)"):format(tostring(typewriter.is_enabled()), tostring(opts.typewriter.offset)))
+  vim.health.info(("zen mode: %s"):format(tostring(opts.ui.zen)))
+  vim.health.info(("flat dim: %s"):format(tostring(opts.dim.flat ~= false)))
 
   local hl = vim.api.nvim_get_hl(0, { name = highlight.group, link = false })
   if hl and hl.fg then
     vim.health.ok(("highlight %s = %s"):format(highlight.group, highlight.hex(hl.fg)))
   else
     vim.health.warn(("%s has no foreground color"):format(highlight.group))
+  end
+
+  if vim.o.background == "light" then
+    vim.health.info("light background detected")
+  else
+    vim.health.info("dark background detected")
   end
 
   if vim.o.termguicolors then

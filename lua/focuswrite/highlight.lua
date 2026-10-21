@@ -53,6 +53,31 @@ function M.group_color(name, attribute)
   return as_number(hl[attribute])
 end
 
+--- Groups that usually expose the color scheme's editor background, used when
+--- "Normal" is transparent (many themes ship a transparent background).
+local BG_CANDIDATES = {
+  "Normal",
+  "NormalFloat",
+  "Pmenu",
+  "CursorLine",
+  "StatusLineNC",
+  "StatusLine",
+  "TabLineFill",
+  "SignColumn",
+}
+
+--- Best guess at the color behind the text.
+---@return integer
+local function background_color()
+  for _, name in ipairs(BG_CANDIDATES) do
+    local bg = M.group_color(name, "bg")
+    if bg then
+      return bg
+    end
+  end
+  return vim.o.background == "light" and 0xffffff or 0x000000
+end
+
 --- (Re)define the FocusWriteDim highlight group from the current options and
 --- the active color scheme.
 ---@param cfg table
@@ -65,23 +90,13 @@ function M.setup(cfg)
     return
   end
 
+  local amount = spec.amount or 0.85
   local color = as_number(spec.fg)
 
   if not color then
-    local fg = M.group_color("Normal", "fg")
-    local bg = M.group_color("Normal", "bg")
+    local fg = M.group_color("Normal", "fg") or M.group_color("Comment", "fg")
     if fg then
-      if bg then
-        color = M.blend(fg, bg, spec.amount or 0.62)
-      else
-        -- Transparent background: prefer the color scheme's Comment color so
-        -- the result still fits the palette.
-        color = M.group_color("Comment", "fg")
-        if not color then
-          local fallback = vim.o.background == "light" and 0xffffff or 0x000000
-          color = M.blend(fg, fallback, spec.amount or 0.62)
-        end
-      end
+      color = M.blend(fg, background_color(), amount)
     end
   end
 
@@ -92,6 +107,9 @@ function M.setup(cfg)
   vim.api.nvim_set_hl(0, M.group, {
     fg = M.hex(color),
     italic = spec.italic or nil,
+    -- "flat" drops bold/italic coming from syntax or treesitter, so faded
+    -- text does not keep pulling the eye.
+    nocombine = spec.flat and true or nil,
   })
 end
 

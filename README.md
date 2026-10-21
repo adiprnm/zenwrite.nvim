@@ -29,14 +29,21 @@ same way iA Writer grays out the rest of the document.
 - **Paragraph focus** — only the current paragraph stays bright.
 - **Line focus** — only the current line stays bright.
 - **Theme-aware dim color** — computed by blending your `Normal` foreground
-  into the background (`dim.amount`), or set your own color / highlight group.
-- **Syntax in the focused sentence is untouched**; outside it, colors fade
-  while bold/italic are kept.
+  into the background (`dim.amount`, default `0.85`), or set your own color /
+  highlight group. Works with transparent color schemes too.
+- **Syntax in the focused sentence is untouched**; outside it, colors and
+  attributes are flattened so the faded text can no longer pull your eye.
+- **Spell checking follows the focus** — squiggles only appear in the focused
+  sentence (unless you turn `spell` off), so faded text stays quiet.
 - **Typewriter scrolling** — the cursor line is kept vertically centered
   (configurable `offset`), with invisible padding below the file so the last
   line can be centered too.
-- **Optional zen look** — hide `number`, `relativenumber`, `signcolumn`,
-  `cursorline`, `foldcolumn`, `colorcolumn` and `list` while focus mode is on.
+- **Zen mode (on by default)** — every other window is hidden, including
+  neo-tree, explorers, quickfix panes and other plugin UI, together with the
+  statusline, tabline, ruler and winbar. The buffer temporarily lives in its
+  own tab page, so your layout comes back untouched when focus ends.
+- Hide `number`, `relativenumber`, `signcolumn`, `cursorline`, `foldcolumn`,
+  `colorcolumn` and `list` while focus mode is on.
 - **Autostart** for selected filetypes.
 - **Paragraph/sentence detection** built for prose: Markdown headings, lists,
   quotes, fenced code and tables are handled, sentences may span hard-wrapped
@@ -118,7 +125,8 @@ require("focuswrite").setup({
 
   dim = {
     -- How far unfocused text fades into the background (0..1).
-    amount = 0.62,
+    -- 0.85 = strong fade; lower it (e.g. 0.7) if you still want to read ahead.
+    amount = 0.85,
 
     -- Fixed color instead of blending Normal's fg into its bg.
     -- "#rrggbb", or a highlight group name to link to (e.g. "Comment").
@@ -127,8 +135,11 @@ require("focuswrite").setup({
     -- Also render unfocused text in italics.
     italic = false,
 
+    -- Drop bold/italic/underline from unfocused text (flat quiet gray).
+    flat = true,
+
     -- Extmark priority. Must stay above treesitter's default (100) so the
-    -- faded color wins, while bold/italic are preserved.
+    -- faded color wins.
     priority = 101,
   },
 
@@ -145,7 +156,12 @@ require("focuswrite").setup({
 
   ui = {
     -- Hide numbers, sign column, cursorline, … while focus mode is on.
-    hide = false,
+    hide = true,
+
+    -- Hide everything else: other windows (neo-tree, explorers, quickfix, …),
+    -- statusline, tabline, ruler and winbar. The layout is restored when focus
+    -- mode ends.
+    zen = true,
   },
 
   sentence = {
@@ -264,6 +280,16 @@ buffer line, the top of the file is anchored to the top of the window; the
 cursor is centered as soon as you are half a screen into the document. (This is
 true for every scrolloff-based typewriter implementation.)
 
+Zen mode is layout-preserving: if the tab page has more than one window (a
+sidebar is open), focus mode moves the buffer into a fresh tab page with a
+single window (`:tab split`). The original tab page — neo-tree, splits and all
+— is left exactly as it was and is returned to when focus mode is turned off
+(cursor and scroll position are carried over). If there is only one window, no
+tab is created; the statusline/tabline are simply hidden.
+
+The faded ranges also carry `spell = false` extmarks, which stops spell
+squiggles from appearing outside the focused sentence while `spell` stays on.
+
 ### Sentence detection
 
 Sentences are detected inside a block of consecutive non-blank lines. A
@@ -283,13 +309,24 @@ below (or above) is focused.
 
 ## Notes
 
+- Focus mode only works in regular (`buftype == ""` or `acwrite`) buffers;
+  plugin-managed buffers such as neo-tree, explorers, help, quickfix or
+  terminals are refused.
 - `vim.b.focuswrite_enabled` is per buffer: focus mode keeps working when you
   switch buffers, and follows each buffer's own state.
+- With `ui.zen = true` the buffer lives in an extra tab page while focus mode
+  is on. Closing that tab or switching to another tab ends the zen layout
+  (focus mode itself stays on until you toggle it off). If you open a new
+  sidebar while writing, it will be visible in the focus tab; close it or leave
+  focus mode to get your layout back.
+- Set `ui.zen = false` if you prefer the fades without any layout changes.
 - If the same buffer is shown in two windows, the focus follows the cursor of
   the window you last entered.
 - `ui.hide` stores and restores the window options it changes; nothing is
   written to your config.
 - Insert-mode completion popups, diagnostics, etc. are unaffected.
+- Floating windows (completion docs, hover, notifications) are not closed by
+  zen mode; they are transient/content-related and disappear on their own.
 
 ## Development
 
