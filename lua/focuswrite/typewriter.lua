@@ -89,6 +89,11 @@ local function apply_win(win)
   if not is_normal_window(win) then
     return
   end
+  -- Never touch zen's blank padding windows.
+  local ok, zen = pcall(require, "focuswrite.zen")
+  if ok and type(zen) == "table" and type(zen.is_filler) == "function" and zen.is_filler(win) then
+    return
+  end
   if saved_scrolloff[win] == nil then
     local ok, current = pcall(api.nvim_get_option_value, "scrolloff", { win = win })
     saved_scrolloff[win] = ok and current or 0
