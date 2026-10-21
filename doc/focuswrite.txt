@@ -1,0 +1,207 @@
+*focuswrite.txt*  iA Writer style focus mode for Neovim         *focuswrite*
+
+==============================================================================
+CONTENTS                                                     *focuswrite-contents*
+
+  1. Introduction.......................... |focuswrite-introduction|
+  2. Requirements.......................... |focuswrite-requirements|
+  3. Setup................................. |focuswrite-setup|
+  4. Commands.............................. |focuswrite-commands|
+  5. Keymaps............................... |focuswrite-keymaps|
+  6. Lua API............................... |focuswrite-api|
+  7. Autocommands.......................... |focuswrite-autocmds|
+  8. Highlights............................ |focuswrite-highlights|
+  9. How it works.......................... |focuswrite-how|
+ 10. Notes................................. |focuswrite-notes|
+
+==============================================================================
+1. INTRODUCTION                                         *focuswrite-introduction*
+
+focuswrite.nvim fades out everything except the sentence (or paragraph, or
+line) you are currently editing, like iA Writer's focus mode. The focused text
+keeps its normal syntax highlighting; the rest of the document fades into the
+background while keeping bold/italic styling.
+
+It can also keep the cursor line vertically centered while you type
+("typewriter scrolling").
+
+==============================================================================
+2. REQUIREMENTS                                         *focuswrite-requirements*
+
+  - Neovim 0.10 or newer (extmark ranges, `virt_lines`; tested on 0.12).
+  - `termguicolors` for smooth fading (otherwise the terminal palette is used).
+
+==============================================================================
+3. SETUP                                                       *focuswrite-setup*
+
+Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
+
+>lua
+    require("focuswrite").setup({
+      mode = "sentence",          -- "sentence" | "paragraph" | "line"
+      autostart = false,          -- true, or { "markdown", "text", ... }
+      dim = {
+        amount = 0.62,            -- 0..1, how far unfocused text fades
+        fg = nil,                 -- "#rrggbb" or a highlight group to link to
+        italic = false,           -- also italicise unfocused text
+        priority = 101,           -- extmark priority (treesitter uses 100)
+      },
+      typewriter = {
+        enabled = false,          -- start with typewriter scrolling enabled
+        offset = 0.5,             -- cursor line position (fraction of height)
+        padding = true,           -- padding below the buffer, for EOF centering
+      },
+      ui = {
+        hide = false,             -- hide number/signcolumn/cursorline, ...
+      },
+      sentence = {
+        abbreviations = {},       -- extra abbreviations, e.g. { "dll", "yth" }
+        require_capital = false,  -- lowercase after "." does not split
+      },
+      keys = {
+        toggle = "<leader>wz",
+        mode = "<leader>wM",
+        typewriter = "<leader>wt",
+      },
+      notify = false,             -- notify on every toggle / mode change
+    })
+<
+All keys are optional.
+
+==============================================================================
+4. COMMANDS                                                 *focuswrite-commands*
+
+                                                        *:FocusWrite*
+:FocusWrite             Toggle focus mode for the current buffer.
+:FocusWrite on          Enable focus mode.
+:FocusWrite off         Disable focus mode.
+:FocusWrite sentence    Enable/switch to sentence focus.
+:FocusWrite paragraph   Enable/switch to paragraph focus.
+:FocusWrite line        Enable/switch to line focus.
+:FocusWrite status      Print the current state.
+
+                                                        *:Typewriter*
+:Typewriter             Toggle typewriter scrolling.
+:Typewriter on          Enable typewriter scrolling.
+:Typewriter off         Disable typewriter scrolling.
+
+==============================================================================
+5. KEYMAPS                                                   *focuswrite-keymaps*
+
+The `keys` options from |focuswrite-setup| create these normal-mode mappings:
+
+  <leader>wz   toggle focus mode
+  <leader>wM   cycle sentence -> paragraph -> line
+  <leader>wt   toggle typewriter scrolling
+
+Set any of them to `false` to disable it.
+
+==============================================================================
+6. LUA API                                                       *focuswrite-api*
+
+                                                      *focuswrite.enable()*
+focuswrite.enable({mode})            Enable for the current buffer. {mode} is
+                                     optional ("sentence", "paragraph" or
+                                     "line"). Returns boolean.
+
+                                                      *focuswrite.disable()*
+focuswrite.disable({buf})            Disable ({buf} defaults to the current
+                                     buffer).
+
+                                                      *focuswrite.toggle()*
+focuswrite.toggle({mode})            Toggle focus mode; returns true when the
+                                     result is "on".
+
+                                                      *focuswrite.set_mode()*
+focuswrite.set_mode({mode})          Switch mode, enabling focus mode if
+                                     needed.
+
+                                                      *focuswrite.next_mode()*
+focuswrite.next_mode()               Cycle sentence -> paragraph -> line.
+
+                                                      *focuswrite.refresh()*
+focuswrite.refresh({buf})            Recompute and reapply the fade marks.
+
+                                                      *focuswrite.is_enabled()*
+focuswrite.is_enabled({buf})         Boolean.
+
+                                                      *focuswrite.get_mode()*
+focuswrite.get_mode({buf})           Current mode or nil.
+
+                                                      *focuswrite.focus_range()*
+focuswrite.focus_range({buf})        { start_row, start_col, end_row, end_col }
+                                     (0-based, end exclusive).
+
+                                                      *focuswrite.status()*
+focuswrite.status()                  Statusline string; "" when disabled.
+                                     Suitable for lualine:
+>lua
+    require("lualine").setup({
+      sections = { lualine_x = { require("focuswrite").status } },
+    })
+<
+The buffer variables `b:focuswrite_enabled` and `b:focuswrite_mode` are kept
+up to date for plain 'statusline' expressions.
+
+The typewriter module mirrors the same API:
+`require("focuswrite.typewriter").{enable,disable,toggle,is_enabled,status}()`.
+
+==============================================================================
+7. AUTOCOMMANDS                                             *focuswrite-autocmds*
+
+                                                       *FocusWriteChanged*
+Fired after focus mode was enabled, disabled, or its mode changed.
+
+>lua
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "FocusWriteChanged",
+      callback = function(ev)
+        -- ev.data = { buf, action, enabled, mode }
+      end,
+    })
+<
+==============================================================================
+8. HIGHLIGHTS                                             *focuswrite-highlights*
+
+FocusWriteDim   Foreground color used for unfocused text. Derived from
+                `Normal` (fg mixed towards bg by `dim.amount`), or from
+                `dim.fg`, and recomputed on `ColorScheme`.
+
+To customize without `dim.fg`, link or override the group:
+>lua
+    vim.api.nvim_set_hl(0, "FocusWriteDim", { fg = "#4a4a4a", italic = true })
+<
+==============================================================================
+9. HOW IT WORKS                                               *focuswrite-how*
+
+Fading uses two buffer extmarks (one before the focus range, one after it)
+whose highlight group only sets a foreground color. Vim combines it with
+syntax/treesitter attributes, so colors fade but bold/italic remain; the
+focused range is left untouched.
+
+Blocks are runs of non-blank lines. Markdown block markers (headings, list
+items, fences, table rows, horizontal rules) start a new block. Sentences are
+detected inside a block; terminators are `.` `!` `?` `…` `。` `！` `？` followed
+by whitespace, with exceptions for abbreviations, single-letter initials,
+decimals, closing quotes, and optionally lowercase continuations
+(`sentence.require_capital`). Sentences may span hard-wrapped lines. On a blank
+line the nearest block below (or above) is focused.
+
+Typewriter scrolling sets a window-local 'scrolloff' of roughly `offset` times
+the window height, and adds invisible `virt_lines` below the buffer so the last
+line can be centered as well. Neovim cannot scroll above the first buffer line,
+so the top of the file is anchored to the top of the window; centering starts
+half a screen into the document.
+
+==============================================================================
+10. NOTES                                                     *focuswrite-notes*
+
+  - Focus state is per buffer (`b:focuswrite_enabled`). Opening another buffer
+    does not change it.
+  - `ui.hide` saves and restores the window options it changes.
+  - Dim/typewriter marks live in the `focuswrite.dim` and
+    `focuswrite.typewriter` namespaces.
+  - Run `:checkhealth focuswrite` to inspect the resolved highlight color and
+    options.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

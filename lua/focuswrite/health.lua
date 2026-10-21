@@ -1,0 +1,43 @@
+local M = {}
+
+function M.check()
+  local config = require("focuswrite.config")
+  local highlight = require("focuswrite.highlight")
+  local typewriter = require("focuswrite.typewriter")
+
+  vim.health.start("focuswrite.nvim")
+
+  local version = vim.version()
+  vim.health.info(("Neovim: %d.%d.%d"):format(version.major, version.minor, version.patch))
+
+  if version.minor >= 10 or version.major > 0 then
+    vim.health.ok("Neovim version supports extmark ranges and virt_lines")
+  else
+    vim.health.error("Neovim 0.10+ is required (extmark `end_col = -1` and `virt_lines`)")
+  end
+
+  local opts = config.options
+  vim.health.info(("mode: %s"):format(opts.mode))
+  vim.health.info(("autostart: %s"):format(tostring(opts.autostart)))
+  vim.health.info(("dim amount: %s"):format(tostring(opts.dim.amount)))
+  vim.health.info(("typewriter: %s (offset %s)"):format(tostring(typewriter.is_enabled()), tostring(opts.typewriter.offset)))
+
+  local hl = vim.api.nvim_get_hl(0, { name = highlight.group, link = false })
+  if hl and hl.fg then
+    vim.health.ok(("highlight %s = %s"):format(highlight.group, highlight.hex(hl.fg)))
+  else
+    vim.health.warn(("%s has no foreground color"):format(highlight.group))
+  end
+
+  if vim.o.termguicolors then
+    vim.health.ok("'termguicolors' is enabled")
+  else
+    vim.health.info("'termguicolors' is disabled; the dim color is approximated by the terminal palette")
+  end
+
+  if vim.fn.has("nvim-0.12") == 1 then
+    vim.health.ok("tested on Neovim 0.12")
+  end
+end
+
+return M
