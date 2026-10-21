@@ -1,14 +1,15 @@
---- Zen mode: hide everything except the buffer being written.
+--- Zen mode: hide everything except the buffer being written, and keep the
+--- text at a comfortable measure.
 ---
---- When focus mode starts and the current tab page contains other windows
---- (sidebars such as neo-tree, snacks explorer, aerial, quickfix panes, …),
---- the buffer is moved into a brand new tab page with a single window
---- (`:tab split`). The original tab page -- and therefore the complete layout,
---- including all plugin windows -- is left untouched and comes back
---- automatically when focus mode ends.
+--- When focus mode starts, the buffer is moved into its own tab page (if the
+--- current tab page has other windows, e.g. a sidebar) and the statusline,
+--- tabline, ruler and winbar are hidden. The original layout is left untouched
+--- and comes back when focus mode ends.
 ---
---- The statusline, tabline, ruler and winbar are hidden for the duration of
---- the session as well.
+--- When `ui.max_width` is set, the text is centered on screen by opening two
+--- empty "padding" windows on the left and right. The padding windows are
+--- created with `winfixwidth`/`winfixbuf`, so nothing can resize them or
+--- replace their buffer.
 local M = {}
 
 local api = vim.api
@@ -22,6 +23,21 @@ local session = nil
 ---@type table|nil
 local saved_options = nil
 
+---@type table<integer, boolean>
+local fillers = {}
+---@type integer|nil
+local pad_left = nil
+---@type integer|nil
+local pad_right = nil
+
+---@type integer|nil
+local editor_win = nil
+---@type integer|nil
+local filler_buf = nil
+
+local laying_out = false
+local redirecting = false
+
 ---@param tab integer
 ---@return integer[]
 local function normal_windows(tab)
@@ -33,6 +49,10 @@ local function normal_windows(tab)
   end
   return out
 end
+
+-- ---------------------------------------------------------------------------
+-- Options
+-- ---------------------------------------------------------------------------
 
 ---@return table
 local function save_options()
@@ -85,6 +105,202 @@ local function origin_window(s)
   return nil
 end
 
+-- ---------------------------------------------------------------------------
+-- Measuring
+-- ---------------------------------------------------------------------------
+
+--- Resolve `ui.max_width` to a number of text columns.
+---@return integer|nil
+local function max_text_width()
+  local value = config.options.ui.max_width
+  local columns = vim.o.columns
+  if type(value) == "string" then
+    local pct = tonumber(value:match("^(%d+)%%$"))
+    if not pct then
+      return nil
+    end
+    return math.max(1, math.floor(columns * pct / 100))
+  end
+  if type(value) ~= "number" or value <= 0 then
+    return nil
+  end
+  return math.floor(value)
+end
+
+---@param win integer
+---@return integer
+local function text_offset(win)
+  local info = vim.fn.getwininfo(win)[1]
+  return info and info.textoff or 0
+end
+
+--- Compute { window_width, left, right } for the editor window.
+---@param win integer
+---@return integer|nil width window width including the gutter
+---@return integer left
+---@return integer right
+local function measure(win)
+  local text_width = max_text_width()
+  if not text_width then
+    return nil
+  end
+  local columns = vim.o.columns
+  local offset = text_offset(win)
+  -- The window is a bit wider than the text area when numbers/signs are on.
+  local width = math.min(text_width + offset, columns)
+  -- Two vertical separators are needed (one per padding window).
+  local margin = columns - width - 2
+  -- The gutter is inside the editor window; subtract it from the left side so
+  -- the *text* ends up centered, not the window.
+  local available = margin - offset
+  if available < 4 then
+    return nil
+  end
+  local left = math.floor(available / 2)
+  return width, left, margin - left
+end
+
+-- ---------------------------------------------------------------------------
+-- Padding windows
+-- ---------------------------------------------------------------------------
+
+--- Remove 'eob'/'vert' markers (so the padding is really blank and no
+--- separator lines are drawn around the text).
+---@param value string
+---@return string
+local function blank_fillchars(value)
+  local parts = {}
+  for part in value:gmatch("[^,]+") do
+    local key = part:match("^(.-):")
+    if key ~= "eob" and key ~= "vert" then
+      parts[#parts + 1] = part
+    end
+  end
+  parts[#parts + 1] = "eob: "
+  parts[#parts + 1] = "vert: "
+  return table.concat(parts, ",")
+end
+
+---@return integer
+local function get_filler_buf()
+  if filler_buf and api.nvim_buf_is_valid(filler_buf) then
+    return filler_buf
+  end
+  filler_buf = api.nvim_create_buf(false, true)
+  vim.bo[filler_buf].buftype = "nofile"
+  vim.bo[filler_buf].bufhidden = "hide"
+  vim.bo[filler_buf].swapfile = false
+  vim.bo[filler_buf].modifiable = false
+  vim.bo[filler_buf].readonly = true
+  return filler_buf
+end
+
+---@param win integer
+local function configure_filler(win)
+  vim.wo[win].winfixwidth = true
+  pcall(function()
+    vim.wo[win].winfixbuf = true
+  end)
+  vim.wo[win].number = false
+  vim.wo[win].relativenumber = false
+  vim.wo[win].signcolumn = "no"
+  vim.wo[win].foldcolumn = "0"
+  vim.wo[win].statuscolumn = ""
+  vim.wo[win].cursorline = false
+  vim.wo[win].colorcolumn = ""
+  vim.wo[win].fillchars = blank_fillchars(vim.wo[win].fillchars)
+  fillers[win] = true
+end
+
+---@param win integer
+local function close_filler(win)
+  fillers[win] = nil
+  if win == pad_left then
+    pad_left = nil
+  elseif win == pad_right then
+    pad_right = nil
+  end
+  if api.nvim_win_is_valid(win) then
+    pcall(api.nvim_win_close, win, true)
+  end
+end
+
+local function close_fillers()
+  for win in pairs(fillers) do
+    if api.nvim_win_is_valid(win) then
+      pcall(api.nvim_win_close, win, true)
+    end
+  end
+  fillers = {}
+  pad_left, pad_right = nil, nil
+end
+
+--- Create/resize the padding windows around `editor_win`.
+local function apply_layout()
+  if laying_out or not editor_win or not api.nvim_win_is_valid(editor_win) then
+    return
+  end
+  if not config.options.ui.zen or not M.active then
+    return
+  end
+
+  laying_out = true
+  local ok, err = pcall(function()
+    local width, left, right = measure(editor_win)
+
+    if not width then
+      close_fillers()
+      return
+    end
+
+    local buf = get_filler_buf()
+
+    if left > 0 then
+      if not (pad_left and api.nvim_win_is_valid(pad_left)) then
+        pad_left = api.nvim_open_win(buf, false, { split = "left", win = editor_win })
+        configure_filler(pad_left)
+      end
+    elseif pad_left then
+      close_filler(pad_left)
+    end
+
+    if right > 0 then
+      if not (pad_right and api.nvim_win_is_valid(pad_right)) then
+        pad_right = api.nvim_open_win(buf, false, { split = "right", win = editor_win })
+        configure_filler(pad_right)
+      end
+    elseif pad_right then
+      close_filler(pad_right)
+    end
+
+    -- Resizing a split redistributes space between its neighbours. Two passes
+    -- are enough to land on the exact widths.
+    for _ = 1, 3 do
+      if pad_left then
+        pcall(api.nvim_win_set_width, pad_left, left)
+      end
+      if pad_right then
+        pcall(api.nvim_win_set_width, pad_right, right)
+      end
+      pcall(api.nvim_win_set_width, editor_win, width)
+      local done = api.nvim_win_get_width(editor_win) == width
+        and (not pad_left or api.nvim_win_get_width(pad_left) == left)
+        and (not pad_right or api.nvim_win_get_width(pad_right) == right)
+      if done then
+        break
+      end
+    end
+  end)
+  laying_out = false
+  if not ok then
+    M._last_error = err
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Enter / leave
+-- ---------------------------------------------------------------------------
+
 --- Start a zen session for `buf` in the current window.
 ---@param buf integer
 function M.enter(buf)
@@ -98,8 +314,12 @@ function M.enter(buf)
   end
 
   local tab = api.nvim_get_current_tabpage()
+  -- A dedicated tab page is needed to hide sidebars, and also to keep a window
+  -- for the buffer around when padding windows will be created (so `:q` can
+  -- always return to a sensible window).
+  local needs_padding = measure(win) ~= nil
   local origin_tab, origin_win
-  if #normal_windows(tab) > 1 then
+  if #normal_windows(tab) > 1 or needs_padding then
     local ok = pcall(vim.cmd, "tab split")
     if not ok then
       return
@@ -107,8 +327,9 @@ function M.enter(buf)
     origin_tab, origin_win = tab, win
   end
 
-  local focus_win = api.nvim_get_current_win()
-  local winbar = api.nvim_get_option_value("winbar", { win = focus_win })
+  editor_win = api.nvim_get_current_win()
+  local winbar = api.nvim_get_option_value("winbar", { win = editor_win })
+  local fillchars = api.nvim_get_option_value("fillchars", { win = editor_win })
 
   saved_options = save_options()
   pcall(function()
@@ -117,16 +338,20 @@ function M.enter(buf)
     vim.o.ruler = false
     vim.o.winbar = ""
   end)
+  pcall(api.nvim_set_option_value, "fillchars", blank_fillchars(fillchars), { win = editor_win })
 
   session = {
     buf = buf,
     origin_tab = origin_tab,
     origin_win = origin_win,
     focus_tab = api.nvim_get_current_tabpage(),
-    focus_win = focus_win,
+    focus_win = editor_win,
     winbar = winbar,
+    fillchars = fillchars,
   }
   M.active = true
+
+  apply_layout()
 end
 
 --- End the zen session and restore the previous layout.
@@ -139,16 +364,39 @@ function M.leave()
   M.active = false
 
   local fwin = focus_window(s)
+  local owin = origin_window(s)
+
+  -- When the editing window is gone (for example the writer pressed `:q`), the
+  -- current window can be a padding window. Leave the padding area before
+  -- closing it, otherwise the scratch filler buffer can become the current
+  -- buffer.
+  local in_editor = fwin ~= nil
+    and api.nvim_win_is_valid(fwin)
+    and fwin == api.nvim_get_current_win()
+    and api.nvim_win_get_buf(fwin) == s.buf
+  if not in_editor and s.origin_tab and api.nvim_tabpage_is_valid(s.origin_tab) and owin then
+    pcall(api.nvim_set_current_tabpage, s.origin_tab)
+    pcall(api.nvim_set_current_win, owin)
+  end
+
+  close_fillers()
+  editor_win = nil
+
   restore_options(saved_options)
   saved_options = nil
 
-  if fwin then
+  if fwin and api.nvim_win_is_valid(fwin) then
     pcall(api.nvim_set_option_value, "winbar", s.winbar, { win = fwin })
+    if s.fillchars then
+      pcall(api.nvim_set_option_value, "fillchars", s.fillchars, { win = fwin })
+    end
   end
 
-  -- Carry the cursor/view back to the original window when we are still in the
-  -- dedicated tab, so the transition is invisible to the writer.
-  local owin = origin_window(s)
+  -- Carry the cursor position back to the original window when we are still
+  -- in the dedicated tab, so the transition is invisible to the writer. Only
+  -- the cursor position is portable: the two windows can have different
+  -- widths/heights (and a scrolloff-driven typewriter), so restoring the whole
+  -- view could push the cursor to a different line.
   if
     owin
     and fwin
@@ -157,9 +405,10 @@ function M.leave()
     and api.nvim_win_get_buf(fwin) == api.nvim_win_get_buf(owin)
   then
     local pos = api.nvim_win_get_cursor(fwin)
-    local view = api.nvim_win_call(fwin, vim.fn.winsaveview)
     pcall(api.nvim_win_call, owin, function()
-      pcall(api.nvim_win_set_cursor, owin, pos)
+      local view = vim.fn.winsaveview()
+      view.lnum = pos[1]
+      view.col = pos[2]
       pcall(vim.fn.winrestview, view)
     end)
   end
@@ -170,6 +419,57 @@ function M.leave()
       api.nvim_set_current_tabpage(s.focus_tab)
       vim.cmd("tabclose")
     end)
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Keep things in place
+-- ---------------------------------------------------------------------------
+
+--- Resize the padding after a terminal/window resize.
+function M.on_resize()
+  if not M.active then
+    return
+  end
+  apply_layout()
+end
+
+---@param win integer
+function M.on_win_closed(win)
+  if fillers[win] then
+    fillers[win] = nil
+    if win == pad_left then
+      pad_left = nil
+    elseif win == pad_right then
+      pad_right = nil
+    end
+    return
+  end
+
+  -- The editing window was closed (e.g. `:q`). End the session cleanly instead
+  -- of leaving the writer on a blank padding window.
+  if M.active and win == editor_win then
+    local buf = session and session.buf
+    vim.schedule(function()
+      if buf then
+        pcall(function()
+          require("focuswrite").disable(buf)
+        end)
+      end
+    end)
+  end
+end
+
+--- Keep the cursor out of the padding windows.
+---@param win integer
+function M.on_win_enter(win)
+  if not M.active or not fillers[win] or redirecting then
+    return
+  end
+  if editor_win and api.nvim_win_is_valid(editor_win) then
+    redirecting = true
+    pcall(api.nvim_set_current_win, editor_win)
+    redirecting = false
   end
 end
 
@@ -185,6 +485,10 @@ function M.on_tab_closed()
 
   session = nil
   M.active = false
+  fillers = {}
+  pad_left, pad_right = nil, nil
+  editor_win = nil
+
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then
     pcall(api.nvim_set_option_value, "winbar", s.winbar, { win = s.focus_win })
   end
@@ -195,6 +499,12 @@ end
 ---@return boolean
 function M.is_active()
   return M.active
+end
+
+---@param win integer
+---@return boolean
+function M.is_filler(win)
+  return fillers[win] == true
 end
 
 return M

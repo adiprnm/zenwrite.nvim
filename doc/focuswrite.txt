@@ -55,6 +55,8 @@ Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
       ui = {
         hide = true,              -- hide number/signcolumn/cursorline, ...
         zen = true,               -- hide other windows, statusline, tabline, ...
+        max_width = 80,           -- text column width (columns or "60%"), 0 = off
+        hide_blame = true,        -- hide gitsigns/blamer inline blame
       },
       sentence = {
         abbreviations = {},       -- extra abbreviations, e.g. { "dll", "yth" }
@@ -198,7 +200,18 @@ half a screen into the document.
 When the tab page contains more than one window, zen mode moves the buffer into
 a fresh tab page with a single window (`:tab split`) and hides the statusline,
 tabline, ruler and winbar. The original tab page - sidebars and all - is left
-untouched and restored when focus mode ends, with cursor and view carried over.
+untouched and restored when focus mode ends, with the cursor carried over.
+
+`ui.max_width` centers the text on a comfortable measure by opening two empty
+padding windows on the sides. They use 'winfixwidth' and 'winfixbuf', cannot be
+entered (the cursor is redirected back to the text) and are removed when focus
+mode ends. The measure is recomputed on `VimResized`. It can be a number of
+columns, a percentage string like "60%", or 0 to disable it. When padding is
+used, the dedicated tab page is always created, so `:q` inside the focused tab
+returns to the original window instead of a blank padding window.
+
+Inline git blame from gitsigns.nvim and blamer.nvim is hidden while focus mode
+is on (`ui.hide_blame`) and restored afterwards.
 
 The faded ranges also set `spell = false`, so spell squiggles only show up in
 the focused sentence while 'spell' stays enabled.
@@ -218,6 +231,8 @@ the focused sentence while 'spell' stays enabled.
     layout back.
   - Floating windows (completion docs, hover, notifications) are not closed by
     zen mode.
+  - `ui.max_width` is implemented with blank padding splits; set it to 0 to
+    disable the measure.
   - `ui.hide` saves and restores the window options it changes.
   - Dim/typewriter marks live in the `focuswrite.dim` and
     `focuswrite.typewriter` namespaces.

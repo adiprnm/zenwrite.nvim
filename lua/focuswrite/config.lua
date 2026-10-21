@@ -6,7 +6,7 @@ local M = {}
 ---@field autostart boolean|string[]
 ---@field dim { amount?: number, fg?: string, italic?: boolean, flat?: boolean, priority?: integer }
 ---@field typewriter { enabled?: boolean, offset?: number, padding?: boolean }
----@field ui { hide?: boolean, zen?: boolean }
+---@field ui { hide?: boolean, zen?: boolean, max_width?: integer|string, hide_blame?: boolean }
 ---@field sentence { abbreviations?: string[], require_capital?: boolean }
 ---@field keys { toggle?: string|false, mode?: string|false, typewriter?: string|false }
 ---@field notify boolean
@@ -64,6 +64,15 @@ M.defaults = {
     -- the statusline, tabline and winbar. The buffer is temporarily moved to
     -- its own tab page, so the previous layout comes back when focus ends.
     zen = true,
+
+    -- While zen mode is active, center the text at this maximum width (in
+    -- columns). A percentage string such as "60%" is also accepted; 0 turns
+    -- the measure off. 80 columns is a comfortable width for prose.
+    max_width = 80,
+
+    -- Hide inline git blame (gitsigns.nvim / blamer.nvim) while focus mode is
+    -- on.
+    hide_blame = true,
   },
 
   sentence = {

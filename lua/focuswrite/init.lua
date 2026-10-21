@@ -10,6 +10,7 @@ local segment = require("focuswrite.segment")
 local highlight = require("focuswrite.highlight")
 local typewriter = require("focuswrite.typewriter")
 local zen = require("focuswrite.zen")
+local blame = require("focuswrite.blame")
 
 local M = {}
 
@@ -304,8 +305,14 @@ function M.enable(mode)
   st.mode = valid_mode(mode) or st.mode or valid_mode(config.options.mode) or "sentence"
   st.enabled = true
 
-  -- Hide the rest of the layout (sidebars, statusline, tabline, …) first: this
-  -- may move the buffer to a dedicated tab page.
+  if not was_enabled and config.options.ui.hide_blame then
+    blame.acquire()
+  end
+
+  -- Apply the window decorations first so the zen layout measures the text
+  -- area without numbers/signs, then hide the rest of the layout (sidebars,
+  -- statusline, tabline, …), which may move the buffer to a dedicated tab.
+  M._sync_ui(buf)
   zen.enter(buf)
   M._sync_ui(buf)
   M.refresh(buf)
@@ -327,9 +334,13 @@ end
 function M.disable(buf)
   buf = resolve_buf(buf)
   local st = M.state[buf]
+  local was_enabled = st ~= nil and st.enabled
   if st then
     st.enabled = false
     st.focus = nil
+  end
+  if was_enabled then
+    blame.release()
   end
   clear_marks(buf)
   zen.leave()
@@ -472,6 +483,7 @@ function M.setup(opts)
   api.nvim_create_autocmd({ "BufEnter", "WinEnter", "BufWinEnter" }, {
     group = group,
     callback = function()
+      zen.on_win_enter(api.nvim_get_current_win())
       local buf = api.nvim_get_current_buf()
       M._sync_ui(buf)
       M.refresh(buf)
@@ -483,6 +495,7 @@ function M.setup(opts)
     group = group,
     callback = function()
       typewriter.on_resize()
+      zen.on_resize()
     end,
   })
 
@@ -497,6 +510,10 @@ function M.setup(opts)
   api.nvim_create_autocmd({ "BufWipeout", "BufDelete" }, {
     group = group,
     callback = function(ev)
+      local st = M.state[ev.buf]
+      if st and st.enabled then
+        blame.release()
+      end
       typewriter.cleanup_buffer(ev.buf)
       clear_marks(ev.buf)
       M.state[ev.buf] = nil
@@ -510,6 +527,7 @@ function M.setup(opts)
       if win then
         ui_saved[win] = nil
         typewriter.on_win_closed(win)
+        zen.on_win_closed(win)
       end
     end,
   })

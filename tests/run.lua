@@ -399,6 +399,97 @@ test("zen can be disabled", function()
   focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
+test("zen keeps the text at max_width", function()
+  focuswrite.setup({
+    keys = { toggle = false, mode = false, typewriter = false },
+    ui = { max_width = 60 },
+  })
+  with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
+    local zen = require("focuswrite.zen")
+    local columns = vim.o.columns
+    focuswrite.enable()
+    local editor = vim.api.nvim_get_current_win()
+    eq(vim.api.nvim_win_get_width(editor), math.min(60, columns), "editor width")
+    local pads = {}
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if zen.is_filler(win) then
+        pads[#pads + 1] = vim.api.nvim_win_get_width(win)
+      end
+    end
+    if columns >= 60 + 2 + 4 then
+      eq(#pads, 2, "two padding windows")
+      assert(pads[1] >= 2 and pads[2] >= 2, "padding should be symmetric")
+      eq(pads[1] + pads[2] + 60 + 2, columns, "widths fill the screen")
+    end
+    focuswrite.disable(buf)
+    eq(#vim.api.nvim_tabpage_list_wins(0), 1, "padding windows removed")
+  end)
+  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+end)
+
+test("max_width = 0 disables the measure", function()
+  focuswrite.setup({
+    keys = { toggle = false, mode = false, typewriter = false },
+    ui = { max_width = 0 },
+  })
+  with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
+    focuswrite.enable()
+    eq(#vim.api.nvim_tabpage_list_wins(0), 1, "no padding windows")
+    focuswrite.disable(buf)
+  end)
+  focuswrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+end)
+
+test("blame annotations are hidden and restored", function()
+  vim.g.blamer_loaded = 1
+  vim.g.blamer_enabled = 1
+  local calls = {}
+  vim.api.nvim_create_user_command("BlamerHide", function()
+    calls.hide = true
+    vim.g.blamer_enabled = 0
+  end, {})
+  vim.api.nvim_create_user_command("BlamerShow", function()
+    calls.show = true
+    vim.g.blamer_enabled = 1
+  end, {})
+  with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
+    focuswrite.enable()
+    eq(calls.hide, true, "blame hidden on enable")
+    focuswrite.disable(buf)
+    eq(calls.show, true, "blame restored on disable")
+  end)
+  pcall(vim.api.nvim_del_user_command, "BlamerHide")
+  pcall(vim.api.nvim_del_user_command, "BlamerShow")
+  vim.g.blamer_loaded = nil
+  vim.g.blamer_enabled = nil
+end)
+
+test("gitsigns current_line_blame is hidden and restored", function()
+  local keys = { "gitsigns", "gitsigns.config", "gitsigns.current_line_blame" }
+  local saved = {}
+  for _, k in ipairs(keys) do
+    saved[k] = package.loaded[k]
+  end
+  local cfg = { current_line_blame = true }
+  package.loaded["gitsigns"] = {
+    toggle_current_line_blame = function(value)
+      cfg.current_line_blame = value
+    end,
+  }
+  package.loaded["gitsigns.config"] = { config = cfg }
+  package.loaded["gitsigns.current_line_blame"] = { refresh = function() end }
+
+  local blame = require("focuswrite.blame")
+  blame.acquire()
+  eq(cfg.current_line_blame, false, "blame disabled")
+  blame.release()
+  eq(cfg.current_line_blame, true, "blame re-enabled")
+
+  for _, k in ipairs(keys) do
+    package.loaded[k] = saved[k]
+  end
+end)
+
 test("dim is flat (nocombine) by default", function()
   local hl = vim.api.nvim_get_hl(0, { name = "FocusWriteDim", link = false })
   eq(hl.nocombine, true, "nocombine set")

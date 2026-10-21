@@ -42,6 +42,11 @@ same way iA Writer grays out the rest of the document.
   neo-tree, explorers, quickfix panes and other plugin UI, together with the
   statusline, tabline, ruler and winbar. The buffer temporarily lives in its
   own tab page, so your layout comes back untouched when focus ends.
+- **Comfortable measure** — the text is centered at `ui.max_width` columns
+  (80 by default, so it is never too wide or too narrow), using two invisible
+  padding windows on the sides.
+- **Git blame hidden** — inline blame annotations from gitsigns.nvim or
+  blamer.nvim disappear while focus mode is on and come back when it ends.
 - Hide `number`, `relativenumber`, `signcolumn`, `cursorline`, `foldcolumn`,
   `colorcolumn` and `list` while focus mode is on.
 - **Autostart** for selected filetypes.
@@ -162,6 +167,13 @@ require("focuswrite").setup({
     -- statusline, tabline, ruler and winbar. The layout is restored when focus
     -- mode ends.
     zen = true,
+
+    -- Maximum width of the text column in zen mode (in columns).
+    -- A percentage string such as "60%" is also accepted; 0 disables it.
+    max_width = 80,
+
+    -- Hide inline git blame (gitsigns.nvim / blamer.nvim) while focused.
+    hide_blame = true,
   },
 
   sentence = {
@@ -287,6 +299,14 @@ single window (`:tab split`). The original tab page — neo-tree, splits and all
 (cursor and scroll position are carried over). If there is only one window, no
 tab is created; the statusline/tabline are simply hidden.
 
+The measure (`ui.max_width`) is implemented with two empty padding windows
+with `winfixwidth`/`winfixbuf`, so plugins cannot resize them or replace their
+buffer. The cursor is kept out of them, and they are removed when focus mode
+ends. The padding is recomputed on `VimResized`, so the text follows terminal
+resizes. When padding is needed, the dedicated tab page is always used, which
+also means `:q` inside the focused tab brings back the original window instead
+of leaving you on a blank padding window.
+
 The faded ranges also carry `spell = false` extmarks, which stops spell
 squiggles from appearing outside the focused sentence while `spell` stays on.
 
@@ -327,6 +347,9 @@ below (or above) is focused.
 - Insert-mode completion popups, diagnostics, etc. are unaffected.
 - Floating windows (completion docs, hover, notifications) are not closed by
   zen mode; they are transient/content-related and disappear on their own.
+- The padding windows for `ui.max_width` are regular splits, but they are
+  blank, unfocusable (`winfixwidth` + cursor redirect) and not editable.
+  Setting `ui.max_width = 0` disables the measure.
 
 ## Development
 
