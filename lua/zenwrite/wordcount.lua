@@ -6,7 +6,6 @@ local M = {}
 local api = vim.api
 local config = require("zenwrite.config")
 local highlight = require("zenwrite.highlight")
-local zen = require("zenwrite.zen")
 
 ---@type integer|nil
 local win = nil
@@ -73,38 +72,13 @@ local function label(words)
   return ("%d kata"):format(words)
 end
 
---- Prefer a zen padding window over the text area: a long last line would
---- otherwise sit underneath the counter at the bottom of the screen.
+--- Keep the counter centered at the bottom. Zen reserves the last screen row
+--- with an empty window, so it can never cover the text.
 ---@param text string
----@param w integer editor window showing the counted buffer
 ---@return integer row, integer col, integer width
-local function placement(text, w)
+local function placement(text)
   local width = math.max(1, #text)
   local row = math.max(0, vim.o.lines - vim.o.cmdheight - 1)
-
-  local tab = valid_win(w) and api.nvim_win_get_tabpage(w) or nil
-  local best_col, best_room
-  for _, filler in ipairs(zen.filler_windows()) do
-    if tab and api.nvim_win_get_tabpage(filler) ~= tab then
-      goto continue
-    end
-    local info = vim.fn.getwininfo(filler)[1]
-    if info and info.width >= width then
-      local room = info.width - width
-      if not best_room or room < best_room then
-        best_room = room
-        -- wincol is 1-based; float columns are 0-based.
-        best_col = info.wincol - 1 + math.floor(room / 2)
-      end
-    end
-    ::continue::
-  end
-  if best_col then
-    return row, math.max(0, best_col), width
-  end
-
-  -- No measure/padding (e.g. ui.max_width = 0): keep the old bottom-center
-  -- placement so the counter is still visible.
   local col = math.max(0, math.floor((vim.o.columns - width) / 2))
   return row, col, width
 end
@@ -142,7 +116,7 @@ function M.enable(buf, w)
   target_buf, target_win = buf, w
   local text = label(count_words(buf, w))
   render(text)
-  local row, col, width = placement(text, w)
+  local row, col, width = placement(text)
   local ok, created = pcall(api.nvim_open_win, get_display_buf(), false, {
     relative = "editor",
     row = row,
@@ -201,7 +175,7 @@ function M.refresh()
   if text ~= shown then
     render(text)
   end
-  local row, col, width = placement(text, target_win)
+  local row, col, width = placement(text)
   if row == last_row and col == last_col and width == last_width then
     return
   end

@@ -222,10 +222,10 @@ used, the dedicated tab page is always created, so `:q` inside the focused tab
 returns to the original window instead of a blank padding window.
 
 With `ui.word_count` enabled, zen mode opens a small, non-focusable floating
-window at the bottom of the screen showing the number of words in the buffer.
-It is placed inside a zen padding window so a long last line is never covered,
-and falls back to the bottom center when there is no padding. It is refreshed
-on text changes and resizes, and closed when focus mode ends.
+window at the bottom center of the screen showing the number of words in the
+buffer. Zen reserves the last screen row with an empty window below the editor,
+so even a full last line is never covered. It is refreshed on text changes and
+resizes, and closed when focus mode ends.
 
 Inline git blame from gitsigns.nvim and blamer.nvim is hidden while focus mode
 is on (`ui.hide_blame`) and restored afterwards.
@@ -241,8 +241,9 @@ the focused sentence while 'spell' stays enabled.
   - Focus mode only works in regular (`buftype` empty or `acwrite`) buffers;
     plugin buffers such as neo-tree, help, quickfix or terminals are refused.
   - With `ui.zen` enabled the buffer lives in an extra tab page while focus
-    mode is on. Closing that tab or switching tabs ends the zen layout; focus
-    mode itself remains on until it is toggled off.
+    mode is on. The dedicated tab is also used when only the word-count row
+    needs reserving. Closing that tab or switching tabs ends the zen layout;
+    focus mode itself remains on until it is toggled off.
   - New windows opened while zen mode is active (for example a sidebar) are
     shown in the focus tab. Close them or leave focus mode to get the previous
     layout back.

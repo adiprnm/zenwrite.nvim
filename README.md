@@ -319,12 +319,11 @@ also means `:q` inside the focused tab brings back the original window instead
 of leaving you on a blank padding window.
 
 With `ui.word_count` on, zen mode opens a small, non-focusable floating window
-at the bottom of the screen, inside a zen padding window so even a long last
-line is never covered. It uses `wordcount()` on the buffer you are writing, is
-repositioned on resize and closes when focus mode ends. It never changes the
-buffer or takes the cursor away from the text. If there is no padding (for
-example `ui.max_width = 0` or a very narrow terminal), it falls back to the
-bottom center.
+at the bottom center of the screen. Zen reserves that last screen row with an
+empty window below the editor, so even a full last line is never covered. The
+counter uses `wordcount()` on the buffer you are writing, follows resizes and
+closes when focus mode ends. It never changes the buffer or takes the cursor
+away from the text.
 
 The faded ranges also carry `spell = false` extmarks, which stops spell
 squiggles from appearing outside the focused sentence while `spell` stays on.
@@ -356,10 +355,11 @@ first sentence before you have typed anything.
 - `vim.b.zenwrite_enabled` is per buffer: focus mode keeps working when you
   switch buffers, and follows each buffer's own state.
 - With `ui.zen = true` the buffer lives in an extra tab page while focus mode
-  is on. Closing that tab or switching to another tab ends the zen layout
-  (focus mode itself stays on until you toggle it off). If you open a new
-  sidebar while writing, it will be visible in the focus tab; close it or leave
-  focus mode to get your layout back.
+  is on. This also happens when only the word-count row needs reserving, so the
+  original layout always comes back untouched. Closing that tab or switching
+  to another tab ends the zen layout (focus mode itself stays on until you
+  toggle it off). If you open a new sidebar while writing, it will be visible
+  in the focus tab; close it or leave focus mode to get your layout back.
 - Set `ui.zen = false` if you prefer the fades without any layout changes (the
   floating word count is part of the zen layout and is hidden too).
 - If the same buffer is shown in two windows, the focus follows the cursor of

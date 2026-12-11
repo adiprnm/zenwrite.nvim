@@ -383,6 +383,7 @@ test("buffer types that cannot be focused", function()
 end)
 
 test("zen moves the buffer into a single-window tab", function()
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false }, ui = { word_count = false } })
   local buf = new_buf({ "Satu. Dua." })
   vim.api.nvim_win_set_buf(0, buf)
   vim.cmd("split")
@@ -406,9 +407,11 @@ test("zen moves the buffer into a single-window tab", function()
 
   vim.cmd("only")
   vim.api.nvim_buf_delete(buf, { force = true })
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("zen does not add a tab for a single-window layout", function()
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false }, ui = { word_count = false } })
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
     local tabs = vim.fn.tabpagenr("$")
     zenwrite.enable()
@@ -417,6 +420,7 @@ test("zen does not add a tab for a single-window layout", function()
     zenwrite.disable(buf)
     eq(vim.fn.tabpagenr("$"), tabs, "still no extra tab")
   end)
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 
 test("zen can be disabled", function()
@@ -440,7 +444,7 @@ end)
 test("zen keeps the text at max_width", function()
   zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
-    ui = { max_width = 60 },
+    ui = { max_width = 60, word_count = false },
   })
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
     local zen = require("zenwrite.zen")
@@ -468,7 +472,7 @@ end)
 test("max_width = 0 disables the measure", function()
   zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
-    ui = { max_width = 0 },
+    ui = { max_width = 0, word_count = false },
   })
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
     zenwrite.enable()
@@ -589,34 +593,30 @@ test("floating word count follows the zen buffer", function()
   eq(zenwrite.wordcount.is_visible(), false, "counter closes on disable")
 end)
 
-test("word count stays out of the text area when the last line is long", function()
+test("editor reserves a row so the word count never covers the last line", function()
   zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
     ui = { max_width = 40 },
   })
+  local lines_before = vim.o.lines
   with_buffer({ string.rep("kata ", 40) }, { 1, 1 }, function(buf)
     zenwrite.enable()
     local w = zenwrite.wordcount.window()
     assert(w, "floating counter is open")
     local cfg = vim.api.nvim_win_get_config(w)
-    local width = #zenwrite.wordcount.text()
-    local fillers = zenwrite.zen.filler_windows()
-    assert(#fillers > 0, "zen padding windows exist")
+    local bottom = zenwrite.zen.bottom_filler()
+    assert(bottom, "blank window below the editor exists")
 
-    local inside_padding = false
-    for _, filler in ipairs(fillers) do
-      local info = vim.fn.getwininfo(filler)[1]
-      if cfg.col >= info.wincol - 1 and cfg.col + width <= info.wincol - 1 + info.width then
-        inside_padding = true
-      end
-      local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
-      assert(
-        cfg.col + width <= editor.wincol - 1 or cfg.col >= editor.wincol - 1 + editor.width,
-        "counter must not cover the text column"
-      )
-    end
-    assert(inside_padding, "counter lives in a padding window")
+    local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+    local bar = vim.fn.getwininfo(bottom)[1]
+    eq(bar.height, 1, "counter row is one line tall")
+    eq(bar.winrow - 1, cfg.row, "counter sits in that row")
+    eq(editor.winrow + editor.height + 1, bar.winrow, "editor ends above the counter")
+    eq(editor.height, lines_before - vim.o.cmdheight - 2, "editor gave up a row for the counter")
+    eq(cfg.col, math.floor((vim.o.columns - #zenwrite.wordcount.text()) / 2), "still centered")
+
   end)
+  eq(zenwrite.zen.bottom_filler(), nil, "reserved row removed on disable")
   zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 

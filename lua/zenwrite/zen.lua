@@ -29,6 +29,8 @@ local fillers = {}
 local pad_left = nil
 ---@type integer|nil
 local pad_right = nil
+---@type integer|nil
+local pad_bottom = nil
 
 ---@type integer|nil
 local editor_win = nil
@@ -196,8 +198,10 @@ local function get_filler_buf()
 end
 
 ---@param win integer
-local function configure_filler(win)
-  vim.wo[win].winfixwidth = true
+---@param horizontal? boolean bottom row instead of a side column
+local function configure_filler(win, horizontal)
+  vim.wo[win].winfixwidth = not horizontal
+  vim.wo[win].winfixheight = horizontal == true
   pcall(function()
     vim.wo[win].winfixbuf = true
   end)
@@ -219,6 +223,8 @@ local function close_filler(win)
     pad_left = nil
   elseif win == pad_right then
     pad_right = nil
+  elseif win == pad_bottom then
+    pad_bottom = nil
   end
   if api.nvim_win_is_valid(win) then
     pcall(api.nvim_win_close, win, true)
@@ -232,7 +238,7 @@ local function close_fillers()
     end
   end
   fillers = {}
-  pad_left, pad_right = nil, nil
+  pad_left, pad_right, pad_bottom = nil, nil, nil
 end
 
 --- Create/resize the padding windows around `editor_win`.
@@ -246,31 +252,50 @@ local function apply_layout()
 
   laying_out = true
   local ok, err = pcall(function()
+    local buf = get_filler_buf()
     local width, left, right = measure(editor_win)
 
     if not width then
-      close_fillers()
+      if pad_left then
+        close_filler(pad_left)
+      end
+      if pad_right then
+        close_filler(pad_right)
+      end
+    else
+      if left > 0 then
+        if not (pad_left and api.nvim_win_is_valid(pad_left)) then
+          pad_left = api.nvim_open_win(buf, false, { split = "left", win = editor_win })
+          configure_filler(pad_left)
+        end
+      elseif pad_left then
+        close_filler(pad_left)
+      end
+
+      if right > 0 then
+        if not (pad_right and api.nvim_win_is_valid(pad_right)) then
+          pad_right = api.nvim_open_win(buf, false, { split = "right", win = editor_win })
+          configure_filler(pad_right)
+        end
+      elseif pad_right then
+        close_filler(pad_right)
+      end
+    end
+
+    -- Reserve the bottom row for the floating counter. The editor window is
+    -- one row shorter, so even a full last line cannot sit under the float.
+    if config.options.ui.word_count then
+      if not (pad_bottom and api.nvim_win_is_valid(pad_bottom)) then
+        pad_bottom = api.nvim_open_win(buf, false, { split = "below", win = editor_win })
+        configure_filler(pad_bottom, true)
+      end
+      pcall(api.nvim_win_set_height, pad_bottom, 1)
+    elseif pad_bottom then
+      close_filler(pad_bottom)
+    end
+
+    if not width then
       return
-    end
-
-    local buf = get_filler_buf()
-
-    if left > 0 then
-      if not (pad_left and api.nvim_win_is_valid(pad_left)) then
-        pad_left = api.nvim_open_win(buf, false, { split = "left", win = editor_win })
-        configure_filler(pad_left)
-      end
-    elseif pad_left then
-      close_filler(pad_left)
-    end
-
-    if right > 0 then
-      if not (pad_right and api.nvim_win_is_valid(pad_right)) then
-        pad_right = api.nvim_open_win(buf, false, { split = "right", win = editor_win })
-        configure_filler(pad_right)
-      end
-    elseif pad_right then
-      close_filler(pad_right)
     end
 
     -- Resizing a split redistributes space between its neighbours. Two passes
@@ -317,7 +342,9 @@ function M.enter(buf)
   -- A dedicated tab page is needed to hide sidebars, and also to keep a window
   -- for the buffer around when padding windows will be created (so `:q` can
   -- always return to a sensible window).
-  local needs_padding = measure(win) ~= nil
+  -- The bottom row reserved for the counter needs the same dedicated tab as
+  -- the side padding: the original layout must come back untouched.
+  local needs_padding = measure(win) ~= nil or config.options.ui.word_count
   local origin_tab, origin_win
   if #normal_windows(tab) > 1 or needs_padding then
     local ok = pcall(vim.cmd, "tab split")
@@ -442,6 +469,8 @@ function M.on_win_closed(win)
       pad_left = nil
     elseif win == pad_right then
       pad_right = nil
+    elseif win == pad_bottom then
+      pad_bottom = nil
     end
     return
   end
@@ -486,7 +515,7 @@ function M.on_tab_closed()
   session = nil
   M.active = false
   fillers = {}
-  pad_left, pad_right = nil, nil
+  pad_left, pad_right, pad_bottom = nil, nil, nil
   editor_win = nil
 
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then
@@ -517,7 +546,16 @@ function M.filler_windows()
   if pad_right and api.nvim_win_is_valid(pad_right) and pad_right ~= pad_left then
     out[#out + 1] = pad_right
   end
+  if pad_bottom and api.nvim_win_is_valid(pad_bottom) then
+    out[#out + 1] = pad_bottom
+  end
   return out
+end
+
+--- The one-row window below the editor that holds the word count.
+---@return integer|nil
+function M.bottom_filler()
+  return pad_bottom and api.nvim_win_is_valid(pad_bottom) and pad_bottom or nil
 end
 
 return M
