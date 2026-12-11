@@ -490,6 +490,7 @@ function M.setup(opts)
     group = group,
     callback = function()
       zen.on_win_enter(api.nvim_get_current_win())
+      zen.reassert()
       local buf = api.nvim_get_current_buf()
       M._sync_ui(buf)
       M.refresh(buf)
@@ -502,6 +503,7 @@ function M.setup(opts)
     group = group,
     callback = function()
       zen.on_resize()
+      zen.reassert()
       typewriter.on_resize()
       wordcount.on_resize()
     end,
@@ -511,6 +513,7 @@ function M.setup(opts)
     group = group,
     callback = function()
       highlight.setup(config.options)
+      zen.reassert()
       M.refresh()
     end,
   })

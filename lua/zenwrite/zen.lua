@@ -34,8 +34,8 @@ local pad_bottom = nil
 
 ---@type integer|nil
 local editor_win = nil
----@type table|nil
-local editor_saved = nil
+---@type table<integer, table>
+local editor_saved = {}
 ---@type integer|nil
 local filler_buf = nil
 
@@ -241,34 +241,70 @@ local function close_fillers()
   end
   fillers = {}
   pad_left, pad_right, pad_bottom = nil, nil, nil
-  editor_saved = nil
+  editor_saved = {}
 end
 
---- The row between the text and the counter is a split separator. Blank its
---- status line so it reads as an empty gap instead of a status bar.
-local function blank_separator()
-  if editor_saved or not (editor_win and api.nvim_win_is_valid(editor_win)) then
+--- The row between the text and the counter is a split separator. Blank it on
+--- every window involved so it reads as an empty gap and never as a status bar
+--- (even when a statusline plugin forces 'laststatus' back on).
+local function blank_window(win)
+  if not api.nvim_win_is_valid(win) or editor_saved[win] then
     return
   end
-  local statusline = api.nvim_get_option_value("statusline", { win = editor_win })
-  local winhighlight = api.nvim_get_option_value("winhighlight", { win = editor_win })
-  editor_saved = { statusline = statusline, winhighlight = winhighlight }
-  pcall(api.nvim_set_option_value, "statusline", " ", { win = editor_win })
-  local hl = winhighlight ~= "" and (winhighlight .. ",") or ""
-  pcall(api.nvim_set_option_value, "winhighlight", hl .. "StatusLine:ZenWriteGap,StatusLineNC:ZenWriteGap", {
-    win = editor_win,
+  local saved = {
+    statusline = api.nvim_get_option_value("statusline", { win = win }),
+    winhighlight = api.nvim_get_option_value("winhighlight", { win = win }),
+    fillchars = api.nvim_get_option_value("fillchars", { win = win }),
+  }
+  editor_saved[win] = saved
+  pcall(api.nvim_set_option_value, "statusline", " ", { win = win })
+  local hl = saved.winhighlight ~= "" and (saved.winhighlight .. ",") or ""
+  pcall(
+    api.nvim_set_option_value,
+    "winhighlight",
+    hl .. "StatusLine:ZenWriteGap,StatusLineNC:ZenWriteGap,StatusLineTerm:ZenWriteGap,StatusLineTermNC:ZenWriteGap",
+    { win = win }
+  )
+  pcall(api.nvim_set_option_value, "fillchars", blank_fillchars(saved.fillchars) .. ",horiz: ,horizup: ,horizdown: ,verthoriz: ", {
+    win = win,
   })
 end
 
-local function restore_separator()
-  if not editor_saved then
+local function restore_window(win)
+  local saved = editor_saved[win]
+  if not saved then
     return
   end
-  if editor_win and api.nvim_win_is_valid(editor_win) then
-    pcall(api.nvim_set_option_value, "statusline", editor_saved.statusline, { win = editor_win })
-    pcall(api.nvim_set_option_value, "winhighlight", editor_saved.winhighlight, { win = editor_win })
+  editor_saved[win] = nil
+  if api.nvim_win_is_valid(win) then
+    pcall(api.nvim_set_option_value, "statusline", saved.statusline, { win = win })
+    pcall(api.nvim_set_option_value, "winhighlight", saved.winhighlight, { win = win })
+    pcall(api.nvim_set_option_value, "fillchars", saved.fillchars, { win = win })
   end
-  editor_saved = nil
+end
+
+local function blank_separator()
+  if not (editor_win and api.nvim_win_is_valid(editor_win)) then
+    return
+  end
+  -- 'laststatus' 0 hides the separator row's contents; keep it pinned because
+  -- statusline plugins may set it back while zen mode is on.
+  if vim.o.laststatus ~= 0 then
+    pcall(function()
+      vim.o.laststatus = 0
+    end)
+  end
+  for _, win in ipairs({ editor_win, pad_bottom, pad_left, pad_right }) do
+    if win then
+      blank_window(win)
+    end
+  end
+end
+
+local function restore_separator()
+  for win in pairs(editor_saved) do
+    restore_window(win)
+  end
 end
 
 --- Create/resize the padding windows around `editor_win`.
@@ -322,7 +358,7 @@ local function apply_layout()
       blank_separator()
     elseif pad_bottom then
       close_filler(pad_bottom)
-      restore_separator()
+      restore_window(editor_win)
     end
 
     if not width then
@@ -504,7 +540,7 @@ function M.on_win_closed(win)
       pad_right = nil
     elseif win == pad_bottom then
       pad_bottom = nil
-      restore_separator()
+      restore_window(editor_win)
     end
     return
   end
@@ -550,7 +586,7 @@ function M.on_tab_closed()
   M.active = false
   fillers = {}
   pad_left, pad_right, pad_bottom = nil, nil, nil
-  editor_saved = nil
+  editor_saved = {}
   editor_win = nil
 
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then
@@ -563,6 +599,16 @@ end
 ---@return boolean
 function M.is_active()
   return M.active
+end
+
+--- Re-apply the blank separator/statusline state. Statusline plugins and
+--- colorschemes may reset 'laststatus' or the window highlights at any time
+--- while zen mode is on, so this is called again on window/buffer events.
+function M.reassert()
+  if not M.active then
+    return
+  end
+  blank_separator()
 end
 
 ---@param win integer
