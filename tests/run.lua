@@ -568,6 +568,7 @@ test("floating word count follows the zen buffer", function()
   with_buffer({ "satu dua", "tiga" }, { 1, 1 }, function(buf)
     zenwrite.enable("sentence")
     assert(wc.is_visible(), "floating counter is open")
+    eq(vim.o.laststatus, 0, "statusline stays hidden")
     eq(wc.text(), "3 kata", "initial count")
 
     local w = wc.window()
@@ -581,7 +582,8 @@ test("floating word count follows the zen buffer", function()
     local old_lines = vim.o.lines
     vim.o.lines = old_lines - 3
     vim.api.nvim_exec_autocmds("VimResized", {})
-    eq(vim.api.nvim_win_get_config(w).row, vim.o.lines - vim.o.cmdheight - 1, "counter follows resize")
+    local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+    eq(vim.api.nvim_win_get_config(w).row, editor.winrow - 1 + editor.height, "counter follows the editor")
     vim.o.lines = old_lines
     vim.api.nvim_exec_autocmds("VimResized", {})
 
@@ -604,19 +606,17 @@ test("editor reserves a row so the word count never covers the last line", funct
     local w = zenwrite.wordcount.window()
     assert(w, "floating counter is open")
     local cfg = vim.api.nvim_win_get_config(w)
-    local bottom = zenwrite.zen.bottom_filler()
-    assert(bottom, "blank window below the editor exists")
-
     local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
-    local bar = vim.fn.getwininfo(bottom)[1]
-    eq(bar.height, 1, "counter row is one line tall")
-    eq(bar.winrow - 1, cfg.row, "counter sits in that row")
-    eq(editor.winrow + editor.height + 1, bar.winrow, "editor ends above the counter")
-    eq(editor.height, lines_before - vim.o.cmdheight - 2, "editor gave up a row for the counter")
+    local counter_row = cfg.row + 1
+    assert(editor.height < lines_before, "editor gave up a row")
+    eq(editor.winrow + editor.height, counter_row, "counter uses the empty row below the text")
     eq(cfg.col, math.floor((vim.o.columns - #zenwrite.wordcount.text()) / 2), "still centered")
 
+    for _, win in ipairs(normal_wins(0)) do
+      local info = vim.fn.getwininfo(win)[1]
+      assert(info.winrow + info.height - 1 < counter_row, "no window/statusline in the reserved row")
+    end
   end)
-  eq(zenwrite.zen.bottom_filler(), nil, "reserved row removed on disable")
   zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 

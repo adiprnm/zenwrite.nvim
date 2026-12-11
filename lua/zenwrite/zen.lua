@@ -29,8 +29,6 @@ local fillers = {}
 local pad_left = nil
 ---@type integer|nil
 local pad_right = nil
----@type integer|nil
-local pad_bottom = nil
 
 ---@type integer|nil
 local editor_win = nil
@@ -198,10 +196,8 @@ local function get_filler_buf()
 end
 
 ---@param win integer
----@param horizontal? boolean bottom row instead of a side column
-local function configure_filler(win, horizontal)
-  vim.wo[win].winfixwidth = not horizontal
-  vim.wo[win].winfixheight = horizontal == true
+local function configure_filler(win)
+  vim.wo[win].winfixwidth = true
   pcall(function()
     vim.wo[win].winfixbuf = true
   end)
@@ -223,8 +219,6 @@ local function close_filler(win)
     pad_left = nil
   elseif win == pad_right then
     pad_right = nil
-  elseif win == pad_bottom then
-    pad_bottom = nil
   end
   if api.nvim_win_is_valid(win) then
     pcall(api.nvim_win_close, win, true)
@@ -238,7 +232,7 @@ local function close_fillers()
     end
   end
   fillers = {}
-  pad_left, pad_right, pad_bottom = nil, nil, nil
+  pad_left, pad_right = nil, nil
 end
 
 --- Create/resize the padding windows around `editor_win`.
@@ -282,19 +276,10 @@ local function apply_layout()
       end
     end
 
-    -- Reserve the bottom row for the floating counter. The editor window is
-    -- one row shorter, so even a full last line cannot sit under the float.
-    if config.options.ui.word_count then
-      if not (pad_bottom and api.nvim_win_is_valid(pad_bottom)) then
-        pad_bottom = api.nvim_open_win(buf, false, { split = "below", win = editor_win })
-        configure_filler(pad_bottom, true)
-      end
-      pcall(api.nvim_win_set_height, pad_bottom, 1)
-    elseif pad_bottom then
-      close_filler(pad_bottom)
-    end
-
     if not width then
+      -- Even without a measure, the counter still needs its empty row.
+      local full_height = math.max(1, vim.o.lines - vim.o.cmdheight - (config.options.ui.word_count and 1 or 0))
+      pcall(api.nvim_win_set_height, editor_win, full_height)
       return
     end
 
@@ -315,6 +300,12 @@ local function apply_layout()
         break
       end
     end
+
+    -- Do this last: resizing widths can restore the old window height.
+    -- Shortening the editor itself (instead of adding a split) leaves no
+    -- statusline or separator row in the reserved bottom row.
+    local height = math.max(1, vim.o.lines - vim.o.cmdheight - (config.options.ui.word_count and 1 or 0))
+    pcall(api.nvim_win_set_height, editor_win, height)
   end)
   laying_out = false
   if not ok then
@@ -342,8 +333,8 @@ function M.enter(buf)
   -- A dedicated tab page is needed to hide sidebars, and also to keep a window
   -- for the buffer around when padding windows will be created (so `:q` can
   -- always return to a sensible window).
-  -- The bottom row reserved for the counter needs the same dedicated tab as
-  -- the side padding: the original layout must come back untouched.
+  -- The row reserved for the counter needs the same dedicated tab as the side
+  -- padding: the original layout must come back untouched.
   local needs_padding = measure(win) ~= nil or config.options.ui.word_count
   local origin_tab, origin_win
   if #normal_windows(tab) > 1 or needs_padding then
@@ -469,8 +460,6 @@ function M.on_win_closed(win)
       pad_left = nil
     elseif win == pad_right then
       pad_right = nil
-    elseif win == pad_bottom then
-      pad_bottom = nil
     end
     return
   end
@@ -515,7 +504,7 @@ function M.on_tab_closed()
   session = nil
   M.active = false
   fillers = {}
-  pad_left, pad_right, pad_bottom = nil, nil, nil
+  pad_left, pad_right = nil, nil
   editor_win = nil
 
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then
@@ -546,16 +535,7 @@ function M.filler_windows()
   if pad_right and api.nvim_win_is_valid(pad_right) and pad_right ~= pad_left then
     out[#out + 1] = pad_right
   end
-  if pad_bottom and api.nvim_win_is_valid(pad_bottom) then
-    out[#out + 1] = pad_bottom
-  end
   return out
-end
-
---- The one-row window below the editor that holds the word count.
----@return integer|nil
-function M.bottom_filler()
-  return pad_bottom and api.nvim_win_is_valid(pad_bottom) and pad_bottom or nil
 end
 
 return M

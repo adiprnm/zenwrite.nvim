@@ -501,8 +501,8 @@ function M.setup(opts)
   api.nvim_create_autocmd({ "VimResized", "WinResized" }, {
     group = group,
     callback = function()
-      typewriter.on_resize()
       zen.on_resize()
+      typewriter.on_resize()
       wordcount.on_resize()
     end,
   })

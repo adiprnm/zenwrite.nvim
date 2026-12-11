@@ -72,15 +72,18 @@ local function label(words)
   return ("%d kata"):format(words)
 end
 
---- Keep the counter centered at the bottom. Zen reserves the last screen row
---- with an empty window, so it can never cover the text.
+--- Keep the counter centered just below the editor. Zen shortens the editor
+--- by one row, so the row is empty and never covers the text. Using the real
+--- window geometry also survives changes to 'cmdheight' and resizes.
 ---@param text string
+---@param w integer editor window showing the counted buffer
 ---@return integer row, integer col, integer width
-local function placement(text)
+local function placement(text, w)
   local width = math.max(1, #text)
-  local row = math.max(0, vim.o.lines - vim.o.cmdheight - 1)
+  local info = valid_win(w) and vim.fn.getwininfo(w)[1] or nil
+  local row = info and (info.winrow - 1 + info.height) or math.max(0, vim.o.lines - vim.o.cmdheight - 1)
   local col = math.max(0, math.floor((vim.o.columns - width) / 2))
-  return row, col, width
+  return math.max(0, row), col, width
 end
 
 ---@param text string
@@ -116,7 +119,7 @@ function M.enable(buf, w)
   target_buf, target_win = buf, w
   local text = label(count_words(buf, w))
   render(text)
-  local row, col, width = placement(text)
+  local row, col, width = placement(text, w)
   local ok, created = pcall(api.nvim_open_win, get_display_buf(), false, {
     relative = "editor",
     row = row,
@@ -175,7 +178,7 @@ function M.refresh()
   if text ~= shown then
     render(text)
   end
-  local row, col, width = placement(text)
+  local row, col, width = placement(text, target_win)
   if row == last_row and col == last_col and width == last_width then
     return
   end
