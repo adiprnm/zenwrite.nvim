@@ -589,6 +589,37 @@ test("floating word count follows the zen buffer", function()
   eq(zenwrite.wordcount.is_visible(), false, "counter closes on disable")
 end)
 
+test("word count stays out of the text area when the last line is long", function()
+  zenwrite.setup({
+    keys = { toggle = false, mode = false, typewriter = false },
+    ui = { max_width = 40 },
+  })
+  with_buffer({ string.rep("kata ", 40) }, { 1, 1 }, function(buf)
+    zenwrite.enable()
+    local w = zenwrite.wordcount.window()
+    assert(w, "floating counter is open")
+    local cfg = vim.api.nvim_win_get_config(w)
+    local width = #zenwrite.wordcount.text()
+    local fillers = zenwrite.zen.filler_windows()
+    assert(#fillers > 0, "zen padding windows exist")
+
+    local inside_padding = false
+    for _, filler in ipairs(fillers) do
+      local info = vim.fn.getwininfo(filler)[1]
+      if cfg.col >= info.wincol - 1 and cfg.col + width <= info.wincol - 1 + info.width then
+        inside_padding = true
+      end
+      local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+      assert(
+        cfg.col + width <= editor.wincol - 1 or cfg.col >= editor.wincol - 1 + editor.width,
+        "counter must not cover the text column"
+      )
+    end
+    assert(inside_padding, "counter lives in a padding window")
+  end)
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+end)
+
 test("word count can be disabled", function()
   zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },

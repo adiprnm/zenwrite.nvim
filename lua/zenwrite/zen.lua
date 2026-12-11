@@ -507,4 +507,17 @@ function M.is_filler(win)
   return fillers[win] == true
 end
 
+--- Padding windows of the active zen session, left first then right.
+---@return integer[]
+function M.filler_windows()
+  local out = {}
+  if pad_left and api.nvim_win_is_valid(pad_left) then
+    out[#out + 1] = pad_left
+  end
+  if pad_right and api.nvim_win_is_valid(pad_right) and pad_right ~= pad_left then
+    out[#out + 1] = pad_right
+  end
+  return out
+end
+
 return M

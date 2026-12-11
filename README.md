@@ -319,9 +319,12 @@ also means `:q` inside the focused tab brings back the original window instead
 of leaving you on a blank padding window.
 
 With `ui.word_count` on, zen mode opens a small, non-focusable floating window
-at the bottom of the screen. It uses `wordcount()` on the buffer you are
-writing, is re-centered on resize and closes when focus mode ends. It never
-changes the buffer or takes the cursor away from the text.
+at the bottom of the screen, inside a zen padding window so even a long last
+line is never covered. It uses `wordcount()` on the buffer you are writing, is
+repositioned on resize and closes when focus mode ends. It never changes the
+buffer or takes the cursor away from the text. If there is no padding (for
+example `ui.max_width = 0` or a very narrow terminal), it falls back to the
+bottom center.
 
 The faded ranges also carry `spell = false` extmarks, which stops spell
 squiggles from appearing outside the focused sentence while `spell` stays on.

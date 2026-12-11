@@ -223,7 +223,9 @@ returns to the original window instead of a blank padding window.
 
 With `ui.word_count` enabled, zen mode opens a small, non-focusable floating
 window at the bottom of the screen showing the number of words in the buffer.
-It is refreshed on text changes and resizes, and closed when focus mode ends.
+It is placed inside a zen padding window so a long last line is never covered,
+and falls back to the bottom center when there is no padding. It is refreshed
+on text changes and resizes, and closed when focus mode ends.
 
 Inline git blame from gitsigns.nvim and blamer.nvim is hidden while focus mode
 is on (`ui.hide_blame`) and restored afterwards.
