@@ -582,8 +582,8 @@ test("floating word count follows the zen buffer", function()
     local old_lines = vim.o.lines
     vim.o.lines = old_lines - 3
     vim.api.nvim_exec_autocmds("VimResized", {})
-    local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
-    eq(vim.api.nvim_win_get_config(w).row, editor.winrow + editor.height, "counter follows the editor")
+    local bar = vim.fn.getwininfo(zenwrite.zen.bottom_filler())[1]
+    eq(vim.api.nvim_win_get_config(w).row, bar.winrow - 1, "counter follows the reserved row")
     vim.o.lines = old_lines
     vim.api.nvim_exec_autocmds("VimResized", {})
 
@@ -595,36 +595,44 @@ test("floating word count follows the zen buffer", function()
   eq(zenwrite.wordcount.is_visible(), false, "counter closes on disable")
 end)
 
-test("editor reserves a row so the word count never covers the last line", function()
+test("a blank row separates the text from the word count", function()
   zenwrite.setup({
     keys = { toggle = false, mode = false, typewriter = false },
     ui = { max_width = 40 },
   })
-  local lines_before = vim.o.lines
   with_buffer({ string.rep("kata ", 40) }, { 1, 1 }, function(buf)
     zenwrite.enable()
     local w = zenwrite.wordcount.window()
     assert(w, "floating counter is open")
     local cfg = vim.api.nvim_win_get_config(w)
-    local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
-    local gap_row = editor.winrow + editor.height
-    local counter_row = cfg.row + 1
-    assert(editor.height < lines_before - 1, "editor gave up two rows")
-    eq(gap_row + 1, counter_row, "one empty row between text and counter")
-    eq(cfg.col, math.floor((vim.o.columns - #zenwrite.wordcount.text()) / 2), "still centered")
+    local bar = zenwrite.zen.bottom_filler()
+    assert(bar, "a one-row window below the editor holds the counter")
 
-    for _, win in ipairs(normal_wins(0)) do
-      local info = vim.fn.getwininfo(win)[1]
-      assert(info.winrow + info.height - 1 < gap_row, "no window/statusline in the gap or counter row")
-    end
+    local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+    local info = vim.fn.getwininfo(bar)[1]
+    eq(info.height, 1, "counter row is one line tall")
+    eq(info.winrow - 1, cfg.row, "counter sits in that row")
+
+    -- The row between the editor and the counter is a blank separator.
+    local gap = editor.winrow + editor.height
+    eq(gap + 1, info.winrow, "gap row between text and counter")
+    eq(cfg.row, info.winrow - 1, "counter below the gap")
+    eq(vim.wo[vim.api.nvim_get_current_win()].statusline, " ", "separator shows nothing")
+    assert(
+      vim.wo[vim.api.nvim_get_current_win()].winhighlight:find("StatusLine:ZenWriteGap", 1, true),
+      "separator is painted like normal text"
+    )
+    eq(vim.o.laststatus, 0, "no statusline")
+    eq(cfg.col, math.floor((vim.o.columns - #zenwrite.wordcount.text()) / 2), "still centered")
 
     local editor_win = vim.api.nvim_get_current_win()
     local height = vim.api.nvim_win_get_height(editor_win)
     for _ = 1, 5 do
       zenwrite.zen.on_resize()
     end
-    eq(vim.api.nvim_win_get_height(editor_win), height, "resize must not shrink the editor again")
+    eq(vim.api.nvim_win_get_height(editor_win), height, "resize must not shrink the editor")
   end)
+  eq(zenwrite.zen.bottom_filler(), nil, "reserved row removed on disable")
   zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
 

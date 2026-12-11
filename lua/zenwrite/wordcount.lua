@@ -72,16 +72,24 @@ local function label(words)
   return ("%d kata"):format(words)
 end
 
---- Keep the counter centered one row below the editor: zen leaves an empty gap
---- between the last text line and the counter. Using the real window geometry
---- also survives changes to 'cmdheight' and resizes.
+--- Keep the counter centered in zen's bottom row. Zen opens that row as a real
+--- split, so the row above it is an empty gap and the counter can never cover
+--- the text (or be swallowed by the command line).
 ---@param text string
 ---@param w integer editor window showing the counted buffer
 ---@return integer row, integer col, integer width
 local function placement(text, w)
   local width = math.max(1, #text)
-  local info = valid_win(w) and vim.fn.getwininfo(w)[1] or nil
-  local row = info and (info.winrow + info.height) or math.max(0, vim.o.lines - vim.o.cmdheight - 1)
+  local bar = require("zenwrite.zen").bottom_filler()
+  local info = bar and vim.fn.getwininfo(bar)[1] or (valid_win(w) and vim.fn.getwininfo(w)[1] or nil)
+  local row
+  if bar then
+    row = info.winrow - 1
+  elseif info then
+    row = info.winrow + info.height
+  else
+    row = math.max(0, vim.o.lines - vim.o.cmdheight - 1)
+  end
   local col = math.max(0, math.floor((vim.o.columns - width) / 2))
   return math.max(0, row), col, width
 end

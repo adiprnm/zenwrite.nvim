@@ -319,10 +319,10 @@ also means `:q` inside the focused tab brings back the original window instead
 of leaving you on a blank padding window.
 
 With `ui.word_count` on, zen mode opens a small, non-focusable floating window
-at the bottom center of the screen. Zen shortens the editor by two rows: one
-empty row separates the text from the counter, and no extra window or
-statusline appears. The counter uses `wordcount()` on the buffer you are
-writing, follows the editor on resize and closes when focus mode ends. It never
+at the bottom center of the screen, inside a reserved one-row split. A blank
+row separates the text from the counter (the split's statusline is blanked, so
+nothing statusline-like is drawn). The counter uses `wordcount()` on the buffer
+you are writing, follows resizes and closes when focus mode ends. It never
 changes the buffer or takes the cursor away from the text.
 
 The faded ranges also carry `spell = false` extmarks, which stops spell
@@ -356,8 +356,7 @@ first sentence before you have typed anything.
   switch buffers, and follows each buffer's own state.
 - With `ui.zen = true` the buffer lives in an extra tab page while focus mode
   is on. This also happens when only the word-count row needs reserving, so the
-  original layout always comes back untouched (the rows are freed by
-  shortening the editor, not by adding a split). Closing that tab or switching
+  original layout always comes back untouched. Closing that tab or switching
   to another tab ends the zen layout (focus mode itself stays on until you
   toggle it off). If you open a new sidebar while writing, it will be visible
   in the focus tab; close it or leave focus mode to get your layout back.

@@ -29,11 +29,13 @@ local fillers = {}
 local pad_left = nil
 ---@type integer|nil
 local pad_right = nil
+---@type integer|nil
+local pad_bottom = nil
 
 ---@type integer|nil
 local editor_win = nil
----@type integer|nil
-local reserved_height = nil
+---@type table|nil
+local editor_saved = nil
 ---@type integer|nil
 local filler_buf = nil
 
@@ -198,8 +200,10 @@ local function get_filler_buf()
 end
 
 ---@param win integer
-local function configure_filler(win)
-  vim.wo[win].winfixwidth = true
+---@param horizontal? boolean bottom row instead of a side column
+local function configure_filler(win, horizontal)
+  vim.wo[win].winfixwidth = not horizontal
+  vim.wo[win].winfixheight = horizontal == true
   pcall(function()
     vim.wo[win].winfixbuf = true
   end)
@@ -221,6 +225,8 @@ local function close_filler(win)
     pad_left = nil
   elseif win == pad_right then
     pad_right = nil
+  elseif win == pad_bottom then
+    pad_bottom = nil
   end
   if api.nvim_win_is_valid(win) then
     pcall(api.nvim_win_close, win, true)
@@ -234,34 +240,35 @@ local function close_fillers()
     end
   end
   fillers = {}
-  pad_left, pad_right = nil, nil
-  reserved_height = nil
+  pad_left, pad_right, pad_bottom = nil, nil, nil
+  editor_saved = nil
 end
 
---- Keep two empty rows below the text: one quiet gap, then the row holding the
---- floating counter. Work from the editor's own height instead of
---- 'lines'/'cmdheight': those can change temporarily (messages, notifications),
---- and subtracting from them on every resize would shrink the editor again.
-local function reserve_word_count_row()
-  if not config.options.ui.word_count then
-    if reserved_height then
-      local current = api.nvim_win_get_height(editor_win)
-      pcall(api.nvim_win_set_height, editor_win, current + 2)
-      reserved_height = nil
-    end
+--- The row between the text and the counter is a split separator. Blank its
+--- status line so it reads as an empty gap instead of a status bar.
+local function blank_separator()
+  if editor_saved or not (editor_win and api.nvim_win_is_valid(editor_win)) then
     return
   end
+  local statusline = api.nvim_get_option_value("statusline", { win = editor_win })
+  local winhighlight = api.nvim_get_option_value("winhighlight", { win = editor_win })
+  editor_saved = { statusline = statusline, winhighlight = winhighlight }
+  pcall(api.nvim_set_option_value, "statusline", " ", { win = editor_win })
+  local hl = winhighlight ~= "" and (winhighlight .. ",") or ""
+  pcall(api.nvim_set_option_value, "winhighlight", hl .. "StatusLine:ZenWriteGap,StatusLineNC:ZenWriteGap", {
+    win = editor_win,
+  })
+end
 
-  local current = api.nvim_win_get_height(editor_win)
-  local full = current
-  if reserved_height and current == reserved_height then
-    full = current + 2 -- already reserving; do not subtract twice
+local function restore_separator()
+  if not editor_saved then
+    return
   end
-  local target = math.max(1, full - 2)
-  if target ~= current then
-    pcall(api.nvim_win_set_height, editor_win, target)
+  if editor_win and api.nvim_win_is_valid(editor_win) then
+    pcall(api.nvim_set_option_value, "statusline", editor_saved.statusline, { win = editor_win })
+    pcall(api.nvim_set_option_value, "winhighlight", editor_saved.winhighlight, { win = editor_win })
   end
-  reserved_height = target
+  editor_saved = nil
 end
 
 --- Create/resize the padding windows around `editor_win`.
@@ -305,9 +312,20 @@ local function apply_layout()
       end
     end
 
+    if config.options.ui.word_count then
+      if not (pad_bottom and api.nvim_win_is_valid(pad_bottom)) then
+        pad_bottom = api.nvim_open_win(buf, false, { split = "below", win = editor_win })
+        configure_filler(pad_bottom, true)
+        vim.wo[pad_bottom].statuscolumn = ""
+      end
+      pcall(api.nvim_win_set_height, pad_bottom, 1)
+      blank_separator()
+    elseif pad_bottom then
+      close_filler(pad_bottom)
+      restore_separator()
+    end
+
     if not width then
-      -- Even without a measure, the counter still needs its empty row.
-      reserve_word_count_row()
       return
     end
 
@@ -329,10 +347,6 @@ local function apply_layout()
       end
     end
 
-    -- Do this last: resizing widths can restore the old window height.
-    -- Shortening the editor itself (instead of adding a split) leaves no
-    -- statusline or separator row in the reserved bottom row.
-    reserve_word_count_row()
   end)
   laying_out = false
   if not ok then
@@ -425,6 +439,7 @@ function M.leave()
   end
 
   close_fillers()
+  restore_separator()
   editor_win = nil
 
   restore_options(saved_options)
@@ -487,6 +502,9 @@ function M.on_win_closed(win)
       pad_left = nil
     elseif win == pad_right then
       pad_right = nil
+    elseif win == pad_bottom then
+      pad_bottom = nil
+      restore_separator()
     end
     return
   end
@@ -531,8 +549,8 @@ function M.on_tab_closed()
   session = nil
   M.active = false
   fillers = {}
-  pad_left, pad_right = nil, nil
-  reserved_height = nil
+  pad_left, pad_right, pad_bottom = nil, nil, nil
+  editor_saved = nil
   editor_win = nil
 
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then
@@ -563,7 +581,16 @@ function M.filler_windows()
   if pad_right and api.nvim_win_is_valid(pad_right) and pad_right ~= pad_left then
     out[#out + 1] = pad_right
   end
+  if pad_bottom and api.nvim_win_is_valid(pad_bottom) then
+    out[#out + 1] = pad_bottom
+  end
   return out
+end
+
+--- The one-row window below the gap that holds the floating word count.
+---@return integer|nil
+function M.bottom_filler()
+  return pad_bottom and api.nvim_win_is_valid(pad_bottom) and pad_bottom or nil
 end
 
 return M

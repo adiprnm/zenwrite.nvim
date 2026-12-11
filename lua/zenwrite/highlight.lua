@@ -3,6 +3,7 @@ local M = {}
 
 M.group = "ZenWriteDim"
 M.word_count_group = "ZenWriteWordCount"
+M.gap_group = "ZenWriteGap"
 
 local function as_number(color)
   if type(color) == "number" then
@@ -101,6 +102,9 @@ end
 ---@param cfg table
 function M.setup(cfg)
   setup_word_count()
+  -- Blank separator between the text and the word count: it must read as
+  -- empty space, not as a status bar.
+  vim.api.nvim_set_hl(0, M.gap_group, { link = "Normal" })
 
   local spec = (cfg and cfg.dim) or {}
 
