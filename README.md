@@ -54,6 +54,8 @@ grays out the rest of the document.
   ends.
 - **Git blame hidden** — inline blame annotations from gitsigns.nvim or
   blamer.nvim disappear while focus mode is on and come back when it ends.
+- **lualine aware** — the statusline (including `globalstatus`) is hidden while
+  zen mode is on, so it cannot come back or cover the word count.
 - Hide `number`, `relativenumber`, `signcolumn`, `cursorline`, `foldcolumn`,
   `colorcolumn` and `list` while focus mode is on.
 - **Autostart** for selected filetypes.

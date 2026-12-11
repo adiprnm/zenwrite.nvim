@@ -506,6 +506,30 @@ test("blame annotations are hidden and restored", function()
   vim.g.blamer_enabled = nil
 end)
 
+test("lualine is hidden while zen mode is on", function()
+  local saved = package.loaded["lualine"]
+  local state = { hidden = false, hide_calls = 0, show_calls = 0 }
+  package.loaded["lualine"] = {
+    hide = function()
+      state.hidden = true
+      state.hide_calls = state.hide_calls + 1
+    end,
+    show = function()
+      state.hidden = false
+      state.show_calls = state.show_calls + 1
+    end,
+  }
+  with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
+    zenwrite.enable()
+    eq(state.hidden, true, "lualine hidden on enable")
+    zenwrite.zen.reassert()
+    eq(state.hide_calls, 1, "hiding is idempotent")
+    zenwrite.disable(buf)
+    eq(state.hidden, false, "lualine restored on disable")
+  end)
+  package.loaded["lualine"] = saved
+end)
+
 test("gitsigns current_line_blame is hidden and restored", function()
   local keys = { "gitsigns", "gitsigns.config", "gitsigns.current_line_blame" }
   local saved = {}

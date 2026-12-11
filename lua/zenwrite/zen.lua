@@ -41,6 +41,40 @@ local filler_buf = nil
 
 local laying_out = false
 local redirecting = false
+local lualine_hidden = false
+
+-- ---------------------------------------------------------------------------
+-- Statusline plugins
+-- ---------------------------------------------------------------------------
+
+--- Ask lualine (if installed) to hide its statusline/winbar. Setting
+--- 'laststatus' is not enough: with `globalstatus` lualine keeps a bar drawn at
+--- the bottom of the screen and refreshes it after our own hooks.
+local function hide_lualine()
+  if lualine_hidden then
+    return
+  end
+  local ok, lualine = pcall(require, "lualine")
+  if not ok or type(lualine) ~= "table" or type(lualine.hide) ~= "function" then
+    return
+  end
+  pcall(lualine.hide, { place = { "statusline", "winbar" }, unhide = false })
+  lualine_hidden = true
+end
+
+local function show_lualine()
+  if not lualine_hidden then
+    return
+  end
+  lualine_hidden = false
+  local ok, lualine = pcall(require, "lualine")
+  if not ok or type(lualine) ~= "table" then
+    return
+  end
+  if type(lualine.show) == "function" then
+    pcall(lualine.show)
+  end
+end
 
 ---@param tab integer
 ---@return integer[]
@@ -435,6 +469,8 @@ function M.enter(buf)
   end)
   pcall(api.nvim_set_option_value, "fillchars", blank_fillchars(fillchars), { win = editor_win })
 
+  hide_lualine()
+
   session = {
     buf = buf,
     origin_tab = origin_tab,
@@ -476,6 +512,7 @@ function M.leave()
 
   close_fillers()
   restore_separator()
+  show_lualine()
   editor_win = nil
 
   restore_options(saved_options)
@@ -588,6 +625,7 @@ function M.on_tab_closed()
   pad_left, pad_right, pad_bottom = nil, nil, nil
   editor_saved = {}
   editor_win = nil
+  show_lualine()
 
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then
     pcall(api.nvim_set_option_value, "winbar", s.winbar, { win = s.focus_win })
@@ -608,6 +646,7 @@ function M.reassert()
   if not M.active then
     return
   end
+  hide_lualine()
   blank_separator()
 end
 

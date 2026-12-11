@@ -228,7 +228,9 @@ the counter: the split's statusline is blanked, so no status bar is drawn. It
 is refreshed on text changes and resizes, and closed when focus mode ends.
 
 Inline git blame from gitsigns.nvim and blamer.nvim is hidden while focus mode
-is on (`ui.hide_blame`) and restored afterwards.
+is on (`ui.hide_blame`) and restored afterwards. lualine is asked to hide its
+statusline (`hide`/`show`) so a `globalstatus` bar cannot reappear above the
+word count.
 
 The faded ranges also set `spell = false`, so spell squiggles only show up in
 the focused sentence while 'spell' stays enabled.
