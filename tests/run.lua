@@ -583,7 +583,7 @@ test("floating word count follows the zen buffer", function()
     vim.o.lines = old_lines - 3
     vim.api.nvim_exec_autocmds("VimResized", {})
     local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
-    eq(vim.api.nvim_win_get_config(w).row, editor.winrow - 1 + editor.height, "counter follows the editor")
+    eq(vim.api.nvim_win_get_config(w).row, editor.winrow + editor.height, "counter follows the editor")
     vim.o.lines = old_lines
     vim.api.nvim_exec_autocmds("VimResized", {})
 
@@ -607,14 +607,15 @@ test("editor reserves a row so the word count never covers the last line", funct
     assert(w, "floating counter is open")
     local cfg = vim.api.nvim_win_get_config(w)
     local editor = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+    local gap_row = editor.winrow + editor.height
     local counter_row = cfg.row + 1
-    assert(editor.height < lines_before, "editor gave up a row")
-    eq(editor.winrow + editor.height, counter_row, "counter uses the empty row below the text")
+    assert(editor.height < lines_before - 1, "editor gave up two rows")
+    eq(gap_row + 1, counter_row, "one empty row between text and counter")
     eq(cfg.col, math.floor((vim.o.columns - #zenwrite.wordcount.text()) / 2), "still centered")
 
     for _, win in ipairs(normal_wins(0)) do
       local info = vim.fn.getwininfo(win)[1]
-      assert(info.winrow + info.height - 1 < counter_row, "no window/statusline in the reserved row")
+      assert(info.winrow + info.height - 1 < gap_row, "no window/statusline in the gap or counter row")
     end
 
     local editor_win = vim.api.nvim_get_current_win()

@@ -223,9 +223,9 @@ returns to the original window instead of a blank padding window.
 
 With `ui.word_count` enabled, zen mode opens a small, non-focusable floating
 window at the bottom center of the screen showing the number of words in the
-buffer. Zen shortens the editor by one row, so even a full last line is never
-covered and no extra window or statusline appears. It is refreshed on text
-changes and resizes, and closed when focus mode ends.
+buffer. Zen shortens the editor by two rows: one empty row separates the text
+from the counter, and no extra window or statusline appears. It is refreshed on
+text changes and resizes, and closed when focus mode ends.
 
 Inline git blame from gitsigns.nvim and blamer.nvim is hidden while focus mode
 is on (`ui.hide_blame`) and restored afterwards.

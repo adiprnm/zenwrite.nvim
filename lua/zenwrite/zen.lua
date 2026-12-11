@@ -238,15 +238,15 @@ local function close_fillers()
   reserved_height = nil
 end
 
---- Keep exactly one empty row below the editor for the floating counter.
---- Work from the editor's own height instead of 'lines'/'cmdheight': those can
---- change temporarily (messages, notifications), and subtracting from them on
---- every resize would shrink the editor a little more each time.
+--- Keep two empty rows below the text: one quiet gap, then the row holding the
+--- floating counter. Work from the editor's own height instead of
+--- 'lines'/'cmdheight': those can change temporarily (messages, notifications),
+--- and subtracting from them on every resize would shrink the editor again.
 local function reserve_word_count_row()
   if not config.options.ui.word_count then
     if reserved_height then
       local current = api.nvim_win_get_height(editor_win)
-      pcall(api.nvim_win_set_height, editor_win, current + 1)
+      pcall(api.nvim_win_set_height, editor_win, current + 2)
       reserved_height = nil
     end
     return
@@ -255,9 +255,9 @@ local function reserve_word_count_row()
   local current = api.nvim_win_get_height(editor_win)
   local full = current
   if reserved_height and current == reserved_height then
-    full = current + 1 -- already reserving; do not subtract twice
+    full = current + 2 -- already reserving; do not subtract twice
   end
-  local target = math.max(1, full - 1)
+  local target = math.max(1, full - 2)
   if target ~= current then
     pcall(api.nvim_win_set_height, editor_win, target)
   end

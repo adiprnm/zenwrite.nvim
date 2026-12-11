@@ -72,16 +72,16 @@ local function label(words)
   return ("%d kata"):format(words)
 end
 
---- Keep the counter centered just below the editor. Zen shortens the editor
---- by one row, so the row is empty and never covers the text. Using the real
---- window geometry also survives changes to 'cmdheight' and resizes.
+--- Keep the counter centered one row below the editor: zen leaves an empty gap
+--- between the last text line and the counter. Using the real window geometry
+--- also survives changes to 'cmdheight' and resizes.
 ---@param text string
 ---@param w integer editor window showing the counted buffer
 ---@return integer row, integer col, integer width
 local function placement(text, w)
   local width = math.max(1, #text)
   local info = valid_win(w) and vim.fn.getwininfo(w)[1] or nil
-  local row = info and (info.winrow - 1 + info.height) or math.max(0, vim.o.lines - vim.o.cmdheight - 1)
+  local row = info and (info.winrow + info.height) or math.max(0, vim.o.lines - vim.o.cmdheight - 1)
   local col = math.max(0, math.floor((vim.o.columns - width) / 2))
   return math.max(0, row), col, width
 end
