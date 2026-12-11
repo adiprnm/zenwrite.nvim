@@ -33,6 +33,8 @@ local pad_right = nil
 ---@type integer|nil
 local editor_win = nil
 ---@type integer|nil
+local reserved_height = nil
+---@type integer|nil
 local filler_buf = nil
 
 local laying_out = false
@@ -233,6 +235,33 @@ local function close_fillers()
   end
   fillers = {}
   pad_left, pad_right = nil, nil
+  reserved_height = nil
+end
+
+--- Keep exactly one empty row below the editor for the floating counter.
+--- Work from the editor's own height instead of 'lines'/'cmdheight': those can
+--- change temporarily (messages, notifications), and subtracting from them on
+--- every resize would shrink the editor a little more each time.
+local function reserve_word_count_row()
+  if not config.options.ui.word_count then
+    if reserved_height then
+      local current = api.nvim_win_get_height(editor_win)
+      pcall(api.nvim_win_set_height, editor_win, current + 1)
+      reserved_height = nil
+    end
+    return
+  end
+
+  local current = api.nvim_win_get_height(editor_win)
+  local full = current
+  if reserved_height and current == reserved_height then
+    full = current + 1 -- already reserving; do not subtract twice
+  end
+  local target = math.max(1, full - 1)
+  if target ~= current then
+    pcall(api.nvim_win_set_height, editor_win, target)
+  end
+  reserved_height = target
 end
 
 --- Create/resize the padding windows around `editor_win`.
@@ -278,8 +307,7 @@ local function apply_layout()
 
     if not width then
       -- Even without a measure, the counter still needs its empty row.
-      local full_height = math.max(1, vim.o.lines - vim.o.cmdheight - (config.options.ui.word_count and 1 or 0))
-      pcall(api.nvim_win_set_height, editor_win, full_height)
+      reserve_word_count_row()
       return
     end
 
@@ -304,8 +332,7 @@ local function apply_layout()
     -- Do this last: resizing widths can restore the old window height.
     -- Shortening the editor itself (instead of adding a split) leaves no
     -- statusline or separator row in the reserved bottom row.
-    local height = math.max(1, vim.o.lines - vim.o.cmdheight - (config.options.ui.word_count and 1 or 0))
-    pcall(api.nvim_win_set_height, editor_win, height)
+    reserve_word_count_row()
   end)
   laying_out = false
   if not ok then
@@ -505,6 +532,7 @@ function M.on_tab_closed()
   M.active = false
   fillers = {}
   pad_left, pad_right = nil, nil
+  reserved_height = nil
   editor_win = nil
 
   if s.focus_win and api.nvim_win_is_valid(s.focus_win) then

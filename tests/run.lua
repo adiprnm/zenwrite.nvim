@@ -616,6 +616,13 @@ test("editor reserves a row so the word count never covers the last line", funct
       local info = vim.fn.getwininfo(win)[1]
       assert(info.winrow + info.height - 1 < counter_row, "no window/statusline in the reserved row")
     end
+
+    local editor_win = vim.api.nvim_get_current_win()
+    local height = vim.api.nvim_win_get_height(editor_win)
+    for _ = 1, 5 do
+      zenwrite.zen.on_resize()
+    end
+    eq(vim.api.nvim_win_get_height(editor_win), height, "resize must not shrink the editor again")
   end)
   zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
