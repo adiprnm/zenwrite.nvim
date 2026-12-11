@@ -27,6 +27,16 @@ local function eq(actual, expected, what)
   end
 end
 
+local function normal_wins(tab)
+  local out = {}
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(tab or 0)) do
+    if vim.api.nvim_win_get_config(w).relative == "" then
+      out[#out + 1] = w
+    end
+  end
+  return out
+end
+
 local function new_buf(lines)
   -- A regular (non-scratch) buffer: buftype is "", like a file being edited.
   local buf = vim.api.nvim_create_buf(true, false)
@@ -56,6 +66,12 @@ end)
 test("blank line focuses the block below", function()
   local b = new_buf({ "satu", "", "tiga" })
   eq({ segment.block(b, 1) }, { 2, 2 })
+  vim.api.nvim_buf_delete(b, { force = true })
+end)
+
+test("trailing blank line is its own empty block", function()
+  local b = new_buf({ "satu dua", "" })
+  eq({ segment.block(b, 1) }, { 1, 1 })
   vim.api.nvim_buf_delete(b, { force = true })
 end)
 
@@ -177,6 +193,14 @@ local function spell_marks(buf)
   return out
 end
 
+test("floating word count appears on first enable", function()
+  with_buffer({ "satu dua" }, { 1, 1 }, function(_)
+    zenwrite.enable()
+    assert(zenwrite.wordcount.is_visible(), "floating counter is open")
+    eq(zenwrite.wordcount.text(), "2 kata", "count on first enable")
+  end)
+end)
+
 local lines = {
   "# Judul",
   "",
@@ -254,6 +278,20 @@ test("no trailing mark at the end of the buffer", function()
     local m = marks(buf)
     eq(#m, 1, "only the leading region is faded")
     eq(m[1], { 0, 0, 0, 6, "ZenWriteDim" })
+  end)
+end)
+
+test("empty new paragraph does not focus the previous sentence", function()
+  with_buffer({ "Kalimat pertama. Kalimat kedua.", "" }, { 2, 0 }, function(buf)
+    zenwrite.enable("sentence")
+    eq(zenwrite.focus_range(buf), { 1, 0, 1, 0 }, "empty focus range")
+    eq(marks(buf), { { 0, 0, 1, 0, "ZenWriteDim" } }, "the whole document is faded")
+
+    -- Once the writer types, the new paragraph becomes the focused block.
+    vim.api.nvim_buf_set_lines(buf, 1, 2, false, { "Ide baru" })
+    vim.api.nvim_win_set_cursor(0, { 2, 1 })
+    zenwrite.refresh(buf)
+    eq(zenwrite.focus_range(buf), { 1, 0, 1, #"Ide baru" })
   end)
 end)
 
@@ -353,7 +391,7 @@ test("zen moves the buffer into a single-window tab", function()
 
   zenwrite.enable("sentence")
   eq(vim.fn.tabpagenr("$"), tabs + 1, "a dedicated tab page is created")
-  eq(#vim.api.nvim_tabpage_list_wins(0), 1, "the focused tab has a single window")
+  eq(#normal_wins(0), 1, "the focused tab has a single window")
   eq(vim.o.laststatus, 0, "statusline hidden")
   eq(vim.o.showtabline, 0, "tabline hidden")
   eq(vim.o.ruler, false, "ruler hidden")
@@ -361,7 +399,7 @@ test("zen moves the buffer into a single-window tab", function()
 
   zenwrite.disable(buf)
   eq(vim.fn.tabpagenr("$"), tabs, "the dedicated tab page is closed again")
-  eq(#vim.api.nvim_tabpage_list_wins(0), 2, "the original split layout is back")
+  eq(#normal_wins(0), 2, "the original split layout is back")
   eq(vim.o.laststatus, laststatus, "statusline restored")
   eq(vim.o.showtabline, showtabline, "tabline restored")
   eq(vim.o.ruler, ruler, "ruler restored")
@@ -422,7 +460,7 @@ test("zen keeps the text at max_width", function()
       eq(pads[1] + pads[2] + 60 + 2, columns, "widths fill the screen")
     end
     zenwrite.disable(buf)
-    eq(#vim.api.nvim_tabpage_list_wins(0), 1, "padding windows removed")
+    eq(#normal_wins(0), 1, "padding windows removed")
   end)
   zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
 end)
@@ -434,7 +472,7 @@ test("max_width = 0 disables the measure", function()
   })
   with_buffer({ "Satu. Dua." }, { 1, 1 }, function(buf)
     zenwrite.enable()
-    eq(#vim.api.nvim_tabpage_list_wins(0), 1, "no padding windows")
+    eq(#normal_wins(0), 1, "no padding windows")
     zenwrite.disable(buf)
   end)
   zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
@@ -495,6 +533,16 @@ test("dim is flat (nocombine) by default", function()
   eq(hl.nocombine, true, "nocombine set")
 end)
 
+test("word count color is dimmed less than unfocused prose", function()
+  local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+  local dim = vim.api.nvim_get_hl(0, { name = "ZenWriteDim", link = false })
+  local wc = vim.api.nvim_get_hl(0, { name = "ZenWriteWordCount", link = false })
+  local highlight = require("zenwrite.highlight")
+  assert(normal.fg and dim.fg and wc.fg, "all three groups have a foreground")
+  eq(wc.fg, highlight.blend(normal.fg, highlight.group_color("Normal", "bg") or 0x303030, 0.4))
+  assert(wc.fg ~= dim.fg, "word count should not be as faint as the dimmed text")
+end)
+
 io.write("\ntypewriter\n")
 
 test("typewriter sets scrolloff and padding", function()
@@ -511,9 +559,93 @@ test("typewriter sets scrolloff and padding", function()
   end)
 end)
 
+test("floating word count follows the zen buffer", function()
+  local wc = zenwrite.wordcount
+  with_buffer({ "satu dua", "tiga" }, { 1, 1 }, function(buf)
+    zenwrite.enable("sentence")
+    assert(wc.is_visible(), "floating counter is open")
+    eq(wc.text(), "3 kata", "initial count")
+
+    local w = wc.window()
+    local cfg = vim.api.nvim_win_get_config(w)
+    eq(cfg.relative, "editor", "screen-relative float")
+    eq(cfg.focusable, false, "counter never takes the cursor")
+    eq(vim.wo[w].winhighlight, "NormalFloat:ZenWriteWordCount", "counter text is dimmed")
+    assert(cfg.row >= vim.o.lines - vim.o.cmdheight - 2, "counter sits at the bottom")
+    eq(cfg.col, math.floor((vim.o.columns - #"3 kata") / 2), "counter is centered")
+
+    local old_lines = vim.o.lines
+    vim.o.lines = old_lines - 3
+    vim.api.nvim_exec_autocmds("VimResized", {})
+    eq(vim.api.nvim_win_get_config(w).row, vim.o.lines - vim.o.cmdheight - 1, "counter follows resize")
+    vim.o.lines = old_lines
+    vim.api.nvim_exec_autocmds("VimResized", {})
+
+    vim.api.nvim_buf_set_lines(buf, 1, 2, false, { "tiga empat" })
+    vim.api.nvim_exec_autocmds("TextChanged", {})
+    eq(wc.text(), "4 kata", "count is updated")
+    eq(wc.window(), w, "the same float is reused")
+  end)
+  eq(zenwrite.wordcount.is_visible(), false, "counter closes on disable")
+end)
+
+test("word count can be disabled", function()
+  zenwrite.setup({
+    keys = { toggle = false, mode = false, typewriter = false },
+    ui = { word_count = false },
+  })
+  with_buffer({ "satu dua" }, { 1, 1 }, function(_)
+    zenwrite.enable()
+    eq(zenwrite.wordcount.is_visible(), false)
+  end)
+  zenwrite.setup({ keys = { toggle = false, mode = false, typewriter = false } })
+end)
+
 test("dim highlight has a foreground color", function()
   local hl = vim.api.nvim_get_hl(0, { name = "ZenWriteDim", link = false })
   assert(hl and hl.fg, "ZenWriteDim should define a foreground")
+end)
+
+test("transparent background fades to gray, not black", function()
+  local highlight = require("zenwrite.highlight")
+  local names = {
+    "Normal",
+    "NormalFloat",
+    "Pmenu",
+    "CursorLine",
+    "StatusLineNC",
+    "StatusLine",
+    "TabLineFill",
+    "SignColumn",
+  }
+  local saved = {}
+  for _, name in ipairs(names) do
+    saved[name] = vim.api.nvim_get_hl(0, { name = name, link = false })
+  end
+  local old_background = vim.o.background
+
+  local ok, err = pcall(function()
+    vim.o.background = "dark"
+    for _, name in ipairs(names) do
+      local hl = vim.deepcopy(saved[name])
+      hl.bg = "NONE"
+      vim.api.nvim_set_hl(0, name, hl)
+    end
+    vim.api.nvim_set_hl(0, "Normal", { fg = 0xd3c6aa, bg = "NONE" })
+    highlight.setup({ dim = { amount = 0.85, flat = true } })
+
+    local hl = vim.api.nvim_get_hl(0, { name = highlight.group, link = false })
+    eq(hl.fg, 0x484742, "dim color with transparent background")
+  end)
+
+  vim.o.background = old_background
+  for _, name in ipairs(names) do
+    vim.api.nvim_set_hl(0, name, saved[name])
+  end
+  highlight.setup(config.options)
+  if not ok then
+    error(err, 0)
+  end
 end)
 
 test("blend() interpolates between colors", function()

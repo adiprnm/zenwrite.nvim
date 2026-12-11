@@ -134,7 +134,9 @@ end
 
 --- Find the block (paragraph) containing `row`.
 --- When the cursor is on a blank line, focus the nearest non-blank block,
---- preferring the one below.
+--- preferring the one below. A trailing blank line with nothing written below
+--- it is treated as its own (empty) block, so an unfinished new paragraph does
+--- not focus the previous one.
 ---@param buf integer
 ---@param row integer 0-based
 ---@return integer top, integer bot 0-based, inclusive
@@ -158,17 +160,9 @@ function M.block(buf, row)
       end
       r = r + 1
     end
-    if not found then
-      r = row - 1
-      while r >= 0 do
-        local l = get(r)
-        if l and not M.is_blank(l) then
-          found = r
-          break
-        end
-        r = r - 1
-      end
-    end
+    -- Nothing below: the cursor sits on a freshly created paragraph. Do not
+    -- fall back to the paragraph above, or its first sentence would light up
+    -- while the writer has not typed anything yet.
     if not found then
       return row, row
     end

@@ -6,7 +6,7 @@ local M = {}
 ---@field autostart boolean|string[]
 ---@field dim { amount?: number, fg?: string, italic?: boolean, flat?: boolean, priority?: integer }
 ---@field typewriter { enabled?: boolean, offset?: number, padding?: boolean }
----@field ui { hide?: boolean, zen?: boolean, max_width?: integer|string, hide_blame?: boolean }
+---@field ui { hide?: boolean, zen?: boolean, max_width?: integer|string, hide_blame?: boolean, word_count?: boolean }
 ---@field sentence { abbreviations?: string[], require_capital?: boolean }
 ---@field keys { toggle?: string|false, mode?: string|false, typewriter?: string|false }
 ---@field notify boolean
@@ -73,6 +73,9 @@ M.defaults = {
     -- Hide inline git blame (gitsigns.nvim / blamer.nvim) while focus mode is
     -- on.
     hide_blame = true,
+
+    -- Show a floating word count at the bottom of the screen in zen mode.
+    word_count = true,
   },
 
   sentence = {

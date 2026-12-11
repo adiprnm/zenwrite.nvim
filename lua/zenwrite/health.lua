@@ -22,6 +22,7 @@ function M.check()
   vim.health.info(("dim amount: %s"):format(tostring(opts.dim.amount)))
   vim.health.info(("typewriter: %s (offset %s)"):format(tostring(typewriter.is_enabled()), tostring(opts.typewriter.offset)))
   vim.health.info(("zen mode: %s (max_width %s)"):format(tostring(opts.ui.zen), tostring(opts.ui.max_width)))
+  vim.health.info(("word count: %s"):format(tostring(opts.ui.word_count)))
   vim.health.info(("hide blame: %s"):format(tostring(opts.ui.hide_blame)))
   vim.health.info(("flat dim: %s"):format(tostring(opts.dim.flat ~= false)))
 

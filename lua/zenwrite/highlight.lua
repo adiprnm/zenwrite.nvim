@@ -2,6 +2,7 @@
 local M = {}
 
 M.group = "ZenWriteDim"
+M.word_count_group = "ZenWriteWordCount"
 
 local function as_number(color)
   if type(color) == "number" then
@@ -75,13 +76,32 @@ local function background_color()
       return bg
     end
   end
-  return vim.o.background == "light" and 0xffffff or 0x000000
+  -- Transparent themes remove `bg` from every group above. Blending 85% of
+  -- the foreground into pure black would make unfocused text almost black,
+  -- so fall back to a neutral gray that still reads as faded on a dark
+  -- terminal. Use dim.fg when an exact color is needed.
+  return vim.o.background == "light" and 0xffffff or 0x303030
+end
+
+--- The floating word count should be quieter than the text but still easy to
+--- read, so fade it less than the unfocused prose (dim.amount defaults to .85).
+local function setup_word_count()
+  local fg = M.group_color("Normal", "fg") or M.group_color("Comment", "fg")
+  if not fg then
+    vim.api.nvim_set_hl(0, M.word_count_group, { link = "Comment" })
+    return
+  end
+  vim.api.nvim_set_hl(0, M.word_count_group, {
+    fg = M.hex(M.blend(fg, background_color(), 0.4)),
+  })
 end
 
 --- (Re)define the ZenWriteDim highlight group from the current options and
 --- the active color scheme.
 ---@param cfg table
 function M.setup(cfg)
+  setup_word_count()
+
   local spec = (cfg and cfg.dim) or {}
 
   -- A non-hex string is treated as a highlight group to link to.

@@ -1,9 +1,9 @@
 # zenwrite.nvim
 
 *Zen + write.* A distraction-free, iA Writer style writing environment for
-Neovim: **focus mode**, **typewriter scrolling**, a **centered measure** and a
-**full zen layout**, for people who write prose in Markdown (or LaTeX, Typst,
-org, plain text…).
+Neovim: **focus mode**, **typewriter scrolling**, a **centered measure**, a
+**full zen layout** and a **floating word count**, for people who write prose
+in Markdown (or LaTeX, Typst, org, plain text…).
 
 When focus mode is on, everything except the sentence (or paragraph, or line)
 you are editing fades into the background. The focused range keeps its normal
@@ -22,6 +22,7 @@ grays out the rest of the document.
 │                                                              │
 │   Paragraf berikutnya tetap redup.              (dimmed)     │
 │                                                              │
+│                      42 kata                    (floating)  │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -32,7 +33,8 @@ grays out the rest of the document.
 - **Line focus** — only the current line stays bright.
 - **Theme-aware dim color** — computed by blending your `Normal` foreground
   into the background (`dim.amount`, default `0.85`), or set your own color /
-  highlight group. Works with transparent color schemes too.
+  highlight group. Works with transparent color schemes too (neutral fallback
+  instead of black).
 - **Syntax in the focused sentence is untouched**; outside it, colors and
   attributes are flattened so the faded text can no longer pull your eye.
 - **Spell checking follows the focus** — squiggles only appear in the focused
@@ -47,6 +49,9 @@ grays out the rest of the document.
 - **Comfortable measure** — the text is centered at `ui.max_width` columns
   (80 by default, so it is never too wide or too narrow), using two invisible
   padding windows on the sides.
+- **Floating word count** — a slightly dimmed counter at the bottom of the
+  screen while zen mode is on, updated as you type and gone when focus mode
+  ends.
 - **Git blame hidden** — inline blame annotations from gitsigns.nvim or
   blamer.nvim disappear while focus mode is on and come back when it ends.
 - Hide `number`, `relativenumber`, `signcolumn`, `cursorline`, `foldcolumn`,
@@ -176,6 +181,9 @@ require("zenwrite").setup({
 
     -- Hide inline git blame (gitsigns.nvim / blamer.nvim) while focused.
     hide_blame = true,
+
+    -- Floating word count at the bottom of the screen in zen mode.
+    word_count = true,
   },
 
   sentence = {
@@ -284,9 +292,10 @@ range is not decorated at all.
 
 The dim color is derived from your colorscheme (`Normal` foreground mixed
 towards `Normal` background by `dim.amount`), and is recomputed on
-`:colorscheme`. If your theme has a transparent background, the `Comment`
-foreground is used as a fallback; you can always force a color with
-`dim.fg = "#3a3a3a"`.
+`:colorscheme`. If your theme has a transparent background, a neutral gray
+(or white for light backgrounds) is used as the blend target, so faded text
+stays gray instead of turning black. For an exact color, set
+`dim.fg = "#3a3a3a"`, or link the group with `dim.fg = "Comment"`.
 
 Typewriter scrolling uses a large window-local `scrolloff` plus invisible
 `virt_lines` below the buffer. Because Neovim cannot scroll above the first
@@ -309,6 +318,11 @@ resizes. When padding is needed, the dedicated tab page is always used, which
 also means `:q` inside the focused tab brings back the original window instead
 of leaving you on a blank padding window.
 
+With `ui.word_count` on, zen mode opens a small, non-focusable floating window
+at the bottom of the screen. It uses `wordcount()` on the buffer you are
+writing, is re-centered on resize and closes when focus mode ends. It never
+changes the buffer or takes the cursor away from the text.
+
 The faded ranges also carry `spell = false` extmarks, which stops spell
 squiggles from appearing outside the focused sentence while `spell` stays on.
 
@@ -327,7 +341,9 @@ Closing quotes and brackets belong to the sentence they end, and sentences may
 span hard-wrapped line breaks. Markdown block markers (headings, list items,
 fences, table rows, horizontal rules) start a new block; blockquote lines are
 treated as one paragraph. When the cursor is on a blank line, the nearest block
-below (or above) is focused.
+below is focused. A trailing blank line with no text after it is its own empty
+block, so starting a new paragraph does not light up the previous paragraph's
+first sentence before you have typed anything.
 
 ## Notes
 
@@ -341,7 +357,8 @@ below (or above) is focused.
   (focus mode itself stays on until you toggle it off). If you open a new
   sidebar while writing, it will be visible in the focus tab; close it or leave
   focus mode to get your layout back.
-- Set `ui.zen = false` if you prefer the fades without any layout changes.
+- Set `ui.zen = false` if you prefer the fades without any layout changes (the
+  floating word count is part of the zen layout and is hidden too).
 - If the same buffer is shown in two windows, the focus follows the cursor of
   the window you last entered.
 - `ui.hide` stores and restores the window options it changes; nothing is

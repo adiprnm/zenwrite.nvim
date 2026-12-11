@@ -10,6 +10,7 @@ local segment = require("zenwrite.segment")
 local highlight = require("zenwrite.highlight")
 local typewriter = require("zenwrite.typewriter")
 local zen = require("zenwrite.zen")
+local wordcount = require("zenwrite.wordcount")
 local blame = require("zenwrite.blame")
 
 local M = {}
@@ -315,6 +316,9 @@ function M.enable(mode)
   M._sync_ui(buf)
   zen.enter(buf)
   M._sync_ui(buf)
+  if zen.is_active() then
+    wordcount.enable(buf, api.nvim_get_current_win())
+  end
   M.refresh(buf)
   typewriter.refresh()
   vim.b[buf].zenwrite_enabled = true
@@ -343,6 +347,7 @@ function M.disable(buf)
     blame.release()
   end
   clear_marks(buf)
+  wordcount.disable()
   zen.leave()
   if valid_buf(buf) then
     vim.b[buf].zenwrite_enabled = false
@@ -473,6 +478,7 @@ function M.setup(opts)
   local function refresh_all()
     M.refresh()
     typewriter.refresh()
+    wordcount.refresh()
   end
 
   api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "TextChanged", "TextChangedI" }, {
@@ -488,6 +494,7 @@ function M.setup(opts)
       M._sync_ui(buf)
       M.refresh(buf)
       typewriter.refresh()
+      wordcount.refresh()
     end,
   })
 
@@ -496,6 +503,7 @@ function M.setup(opts)
     callback = function()
       typewriter.on_resize()
       zen.on_resize()
+      wordcount.on_resize()
     end,
   })
 
@@ -516,6 +524,10 @@ function M.setup(opts)
       end
       typewriter.cleanup_buffer(ev.buf)
       clear_marks(ev.buf)
+      local deleted_state = M.state[ev.buf]
+      if wordcount.is_visible() and deleted_state and deleted_state.enabled then
+        wordcount.disable()
+      end
       M.state[ev.buf] = nil
     end,
   })
@@ -527,6 +539,7 @@ function M.setup(opts)
       if win then
         ui_saved[win] = nil
         typewriter.on_win_closed(win)
+        wordcount.on_win_closed(win)
         zen.on_win_closed(win)
       end
     end,
@@ -536,6 +549,7 @@ function M.setup(opts)
     group = group,
     callback = function()
       vim.schedule(function()
+        wordcount.on_tab_closed()
         zen.on_tab_closed()
       end)
     end,
@@ -600,5 +614,6 @@ end
 
 M.typewriter = typewriter
 M.zen = zen
+M.wordcount = wordcount
 
 return M

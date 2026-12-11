@@ -23,7 +23,8 @@ keeps its normal syntax highlighting; the rest of the document fades into the
 background while keeping bold/italic styling.
 
 It can also keep the cursor line vertically centered while you type
-("typewriter scrolling").
+("typewriter scrolling"), and shows a floating word count at the bottom of the
+screen while zen mode is active.
 
 ==============================================================================
 2. REQUIREMENTS                                         *zenwrite-requirements*
@@ -57,6 +58,7 @@ Call `setup()` once, e.g. from a lazy.nvim spec with `opts = {}`:
         zen = true,               -- hide other windows, statusline, tabline, ...
         max_width = 80,           -- text column width (columns or "60%"), 0 = off
         hide_blame = true,        -- hide gitsigns/blamer inline blame
+        word_count = true,        -- floating word count in zen mode
       },
       sentence = {
         abbreviations = {},       -- extra abbreviations, e.g. { "dll", "yth" }
@@ -169,7 +171,14 @@ Fired after focus mode was enabled, disabled, or its mode changed.
 
 ZenWriteDim   Foreground color used for unfocused text. Derived from
                 `Normal` (fg mixed towards bg by `dim.amount`), or from
-                `dim.fg`, and recomputed on `ColorScheme`.
+                `dim.fg`, and recomputed on `ColorScheme`. With a transparent
+                background, a neutral gray is used as the blend target so
+                faded text stays gray instead of turning black.
+
+ZenWriteWordCount
+              Foreground color of the floating word count: `Normal` fg mixed
+                40% towards the background, so it is quieter than the focused
+                text but still readable. Recomputed on `ColorScheme`.
 
 To customize without `dim.fg`, link or override the group:
 >lua
@@ -189,7 +198,9 @@ detected inside a block; terminators are `.` `!` `?` `…` `。` `！` `？` fol
 by whitespace, with exceptions for abbreviations, single-letter initials,
 decimals, closing quotes, and optionally lowercase continuations
 (`sentence.require_capital`). Sentences may span hard-wrapped lines. On a blank
-line the nearest block below (or above) is focused.
+line the nearest block below is focused; a trailing blank line with no text
+after it is its own empty block, so a new paragraph does not focus the previous
+one before anything is written.
 
 Typewriter scrolling sets a window-local 'scrolloff' of roughly `offset` times
 the window height, and adds invisible `virt_lines` below the buffer so the last
@@ -209,6 +220,10 @@ mode ends. The measure is recomputed on `VimResized`. It can be a number of
 columns, a percentage string like "60%", or 0 to disable it. When padding is
 used, the dedicated tab page is always created, so `:q` inside the focused tab
 returns to the original window instead of a blank padding window.
+
+With `ui.word_count` enabled, zen mode opens a small, non-focusable floating
+window at the bottom of the screen showing the number of words in the buffer.
+It is refreshed on text changes and resizes, and closed when focus mode ends.
 
 Inline git blame from gitsigns.nvim and blamer.nvim is hidden while focus mode
 is on (`ui.hide_blame`) and restored afterwards.
@@ -234,6 +249,8 @@ the focused sentence while 'spell' stays enabled.
   - `ui.max_width` is implemented with blank padding splits; set it to 0 to
     disable the measure.
   - `ui.hide` saves and restores the window options it changes.
+  - The word count float is part of the zen layout; with `ui.zen = false` or
+    `ui.word_count = false` it is not shown.
   - Dim/typewriter marks live in the `zenwrite.dim` and
     `zenwrite.typewriter` namespaces.
   - Run `:checkhealth zenwrite` to inspect the resolved highlight color and
